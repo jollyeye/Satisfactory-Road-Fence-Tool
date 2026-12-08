@@ -504,7 +504,18 @@ finish(holo_slopes)
 
 holo_gantry = make_bp("Holograms", "Holo_SignGantry", RMGantryHologram)
 finish(holo_gantry)
+# Curved beam build modes (1.8.0): two clicks (the default) and Follow the Curve.
+bm_beam_two = make_bp("Holograms", "BM_BeamTwoClicks", BuildModeDescriptor)
+setp(cdo(bm_beam_two), text("Two clicks", "BuildMode.BeamTwoClicks"), "m_display_name", "mDisplayName")
+setp(cdo(bm_beam_two), text("Click a surface for the base, then a surface for the end: the beam curves between them, leaving and arriving straight. Scroll turns each end; H and the nudge keys move it.", "BuildMode.BeamTwoClicks.Desc"), "m_description", "mDescription")
+finish(bm_beam_two)
+bm_beam_follow = make_bp("Holograms", "BM_BeamFollow", BuildModeDescriptor)
+setp(cdo(bm_beam_follow), text("Follow the Curve", "BuildMode.BeamFollow"), "m_display_name", "mDisplayName")
+setp(cdo(bm_beam_follow), text("Aim at a road (its top every 1 m across, out to its edges, or under its arch), a fence wall (every 1 m in height) or an intersection curb: the beam follows it. One click builds it; H and the nudge keys move it sideways and up or down.", "BuildMode.BeamFollow.Desc"), "m_description", "mDescription")
+finish(bm_beam_follow)
 holo_curved_beam = make_bp("Holograms", "Holo_CurvedBeam", RMCurvedBeamHologram)
+setp(cdo(holo_curved_beam), bm_beam_two.generated_class(), "m_build_mode_two_clicks", "mBuildModeTwoClicks")
+setp(cdo(holo_curved_beam), bm_beam_follow.generated_class(), "m_build_mode_follow", "mBuildModeFollow")
 finish(holo_curved_beam)
 holo_barrier = make_bp("Holograms", "Holo_BoomBarrier", RMBarrierHologram)
 finish(holo_barrier)
@@ -693,7 +704,7 @@ TOOLS = [
      {"m_fence_type": "STEEL_WALL", "m_edge_inset": 0.0, "m_wall_height": 100.0}, COST_STEEL_WALL, fence_icons, {"m_main_material": mat_concrete}),
     ("SignGantry", RMBuildableGantry, holo_gantry, "Sign Gantry", "Two steel columns on the fence lines of a road and a beam across it, at least 8 m above the road. Click the first side (a road or walking path edge), then the other side: the same road's other edge, or the far edge of a road or walking path beside it, so one gantry spans the whole carriageway. Then the mouse sets the height of the beam (every 2 m) and a click builds it. Aim a sign at the beam or a column to put it flat on that face, every 2 m (scroll turns it 45 degrees). Cost is per 8 m of steel.",
      {}, [(Desc_SteelBeam, 1), (Desc_SteelPipe, 1)], road_icons, {"m_main_material": mat_metal}),
-    ("CurvedBeam_Painted", RMBuildableCurvedBeam, holo_curved_beam, "Curved Painted Beam", "The game's Painted Beam, bent into a smooth curve. Click a surface for the base: the beam leaves it straight out (scroll turns the base). Then click a surface for the end: the beam arrives straight into it (scroll turns the end). If the ends are turned differently the beam twists evenly between them, the shortest way round. The ends snap to the ends of beams, a 1 m grid on foundations, walls and beams, road ends (every 1 m), fence walls and tunnels. Up to 300 m long. Can be painted. Cost is per 4 m, like the game's beams.",
+    ("CurvedBeam_Painted", RMBuildableCurvedBeam, holo_curved_beam, "Curved Painted Beam", "The game's Painted Beam, bent into a smooth curve. Click a surface for the base: the beam leaves it straight out (scroll turns the base). Then click a surface for the end: the beam arrives straight into it (scroll turns the end). If the ends are turned differently the beam twists evenly between them, the shortest way round. The ends snap to the ends of beams, a 1 m grid on foundations, walls and beams, road ends (every 1 m), fence walls and tunnels. Up to 300 m long. Follow the Curve build mode: the beam follows a road, a fence wall or an intersection curb. Can be painted. Cost is per 4 m, like the game's beams.",
      {}, COST_PAINTED_BEAM, beam_icons, {}),
     ("BoomBarrier", RMBuildableBarrier, holo_barrier, "Boom Barrier", "A post on a road's fence line with a red and white hologram arm across the road. Click the side for the post (a road or walking path edge), then the other side straight across: the arm reaches it (2 to 20 m). On foundations the post and the arm's end snap to the foundation grid; scroll turns the arm by 90 degrees. Press E on it to choose its mode, shown by the post's light: Automatic (orange: the arm draws back while a vehicle is near), Always open (green), Always closed (red: self-driving vehicles coming towards it stop, and drive on when it opens; vehicles driven by a player are never stopped). The arm is a hologram: players, creatures and vehicles go through it, and the vehicle paths stay as they are. The body can be painted. With Automated Machines, its window has an Automation button: set the mode from events, and know when a vehicle is waiting.",
      {}, [(Desc_SteelPipe, 2), (Desc_CopperSheet, 2)], road_icons, {"m_post_material": mat_metal}),

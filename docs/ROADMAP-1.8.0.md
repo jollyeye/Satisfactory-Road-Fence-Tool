@@ -168,6 +168,17 @@ quadratic Bezier; twisted if the ends are turned differently, but one twist only
   face. On a beam support: the support's base middle (its origin, on the surface it stands on), so without the support
   the beam sits on that surface. Beam supports snap to a curved beam's ends the same way round: base on the end's
   centre, Z into the beam, X the beam's up (`PlaceSupportOnCurvedBeamEnd`).
+- 2026-12-08: all snapping tested OK. **Second build mode, Follow the Curve** (built, to test): aimed at a curve, the
+  beam follows it, one click. `RMBeamFollow::Find` gives a course (world points 1 m apart with ups and rights; at most
+  300 m, centred on the aim): roads: on the top every 1 m across from the centre line out to the edges (resting on it);
+  aimed at a side under a single arch or arch bridge: along that side's arch line (its drop below the edge), hanging
+  under it, a bridge's span aimed at only (the line jumps > 1 m per metre at pillar faces); fence walls: the centre
+  line, every 1 m in height; intersections: the nearest curb (`GetWorldCurbs`), resting on the slab. The beam keeps the
+  course as a path (`mPathPoints` / `mPathUps`, actor space, saved and replicated; frames by Catmull-Rom,
+  `SamplePathFrames`); empty path = the Bezier. Nudge (H): sideways and up / down along the course. Build modes
+  `BM_BeamTwoClicks` / `BM_BeamFollow` (keys `BuildMode.BeamTwoClicks(.Desc)`, `BuildMode.BeamFollow(.Desc)`);
+  switching mode starts over. Hints `CurvedBeamFollowHint`, `CurvedBeamFollowAimHint`; disqualifier
+  `BeamNothingToFollow`.
 - Curve: a cubic Bezier now (a quadratic can't leave both ends square to their surfaces): handles along the two end
   directions, sized like a circular arc's ((4/3) tan(turn/4) x radius: a third of the distance when straight, two
   thirds for a half turn), so floor to floor is nearly a half circle and both end faces lie flat. Saved: end, two
@@ -179,7 +190,6 @@ quadratic Bezier; twisted if the ends are turned differently, but one twist only
   shows length and twist. 1 to 64 m (`BeamTooLong`). Cost per 4 m with the game beam's recipe.
 - Build menu: beside the game's beams (category and section copied from Desc_Beam_Painted), the game beam's icon;
   unlocked with the Road Maker milestone. New dependency: the game's AbstractInstance plugin (Build.cs and .uplugin).
-- Second build mode: not defined yet.
 
 Earlier notes:
 2laky (2026-12-05, closed): Road Maker's curves don't run like the game's belts and pipes, so they are hard to line up;

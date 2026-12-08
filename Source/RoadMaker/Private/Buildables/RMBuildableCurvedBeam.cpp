@@ -10,6 +10,11 @@
 #include "RHICommandList.h"
 #include "Misc/App.h"
 
+namespace
+{
+	FVector SquareTo(const FVector& V, const FVector& Axis, const FVector& Fallback);
+}
+
 ARMBuildableCurvedBeam::ARMBuildableCurvedBeam(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer)
 {
@@ -23,6 +28,8 @@ void ARMBuildableCurvedBeam::GetLifetimeReplicatedProps(TArray<FLifetimeProperty
 	DOREPLIFETIME(ARMBuildableCurvedBeam, mControl1);
 	DOREPLIFETIME(ARMBuildableCurvedBeam, mControl2);
 	DOREPLIFETIME(ARMBuildableCurvedBeam, mEndUp);
+	DOREPLIFETIME(ARMBuildableCurvedBeam, mPathPoints);
+	DOREPLIFETIME(ARMBuildableCurvedBeam, mPathUps);
 }
 
 void ARMBuildableCurvedBeam::SetShape(const FVector& End, const FVector& Control1, const FVector& Control2, const FVector& EndUp)
@@ -37,9 +44,71 @@ void ARMBuildableCurvedBeam::SetShape(const FVector& End, const FVector& Control
 	}
 }
 
+void ARMBuildableCurvedBeam::SetPath(const TArray<FVector>& Points, const TArray<FVector>& Ups)
+{
+	mPathPoints = Points;
+	mPathUps = Ups;
+	if (HasActorBegunPlay())
+	{
+		RebuildMesh();
+	}
+}
+
+void ARMBuildableCurvedBeam::GetFrames(TArray<FRMFrame>& Out, float Step) const
+{
+	if (mPathPoints.Num() >= 2 && mPathUps.Num() == mPathPoints.Num())
+	{
+		SamplePathFrames(mPathPoints, mPathUps, Out, Step);
+	}
+	else
+	{
+		SampleFrames(mEnd, mControl1, mControl2, mEndUp, Out, Step);
+	}
+}
+
+void ARMBuildableCurvedBeam::SamplePathFrames(const TArray<FVector>& Points, const TArray<FVector>& Ups, TArray<FRMFrame>& Out, float Step)
+{
+	Out.Reset();
+	const int32 N = Points.Num();
+	if (N < 2 || Ups.Num() != N)
+	{
+		return;
+	}
+	auto Tangent = [&](int32 I)
+	{
+		const FVector& Prev = Points[FMath::Max(I - 1, 0)];
+		const FVector& Next = Points[FMath::Min(I + 1, N - 1)];
+		const float Span = (I > 0 && I < N - 1) ? 0.5f : 1.f;
+		return (Next - Prev) * Span;
+	};
+	for (int32 I = 0; I + 1 < N; ++I)
+	{
+		const FVector P0 = Points[I], P1 = Points[I + 1];
+		const FVector M0 = Tangent(I), M1 = Tangent(I + 1);
+		const int32 Pieces = FMath::Clamp(FMath::CeilToInt(FVector::Dist(P0, P1) / FMath::Max(Step, 1.f)), 1, 64);
+		for (int32 K = (I == 0 ? 0 : 1); K <= Pieces; ++K)
+		{
+			const float T = static_cast<float>(K) / Pieces;
+			const float T2 = T * T, T3 = T2 * T;
+			FRMFrame F;
+			F.Pos = (2.f * T3 - 3.f * T2 + 1.f) * P0 + (T3 - 2.f * T2 + T) * M0 + (-2.f * T3 + 3.f * T2) * P1 + (T3 - T2) * M1;
+			const FVector D = (6.f * T2 - 6.f * T) * P0 + (3.f * T2 - 4.f * T + 1.f) * M0 + (-6.f * T2 + 6.f * T) * P1 + (3.f * T2 - 2.f * T) * M1;
+			F.Fwd = D.GetSafeNormal();
+			if (F.Fwd.IsNearlyZero())
+			{
+				F.Fwd = (P1 - P0).GetSafeNormal();
+			}
+			F.Up = SquareTo(FMath::Lerp(Ups[I], Ups[I + 1], T), F.Fwd, FVector::UpVector);
+			F.Right = FVector::CrossProduct(F.Up, F.Fwd).GetSafeNormal();
+			F.Dist = Out.Num() > 0 ? Out.Last().Dist + FVector::Dist(Out.Last().Pos, F.Pos) : 0.f;
+			Out.Add(F);
+		}
+	}
+}
+
 void ARMBuildableCurvedBeam::GetWorldFrames(TArray<FRMFrame>& Out, float Step) const
 {
-	SampleFrames(mEnd, mControl1, mControl2, mEndUp, Out, Step);
+	GetFrames(Out, Step);
 	const FTransform& T = GetActorTransform();
 	for (FRMFrame& F : Out)
 	{
@@ -52,19 +121,19 @@ void ARMBuildableCurvedBeam::GetWorldFrames(TArray<FRMFrame>& Out, float Step) c
 
 void ARMBuildableCurvedBeam::GetWorldEnd(int32 Which, FVector& OutCentre, FVector& OutOut, FVector& OutUp) const
 {
-	const FTransform& T = GetActorTransform();
-	if (Which == 0)
+	TArray<FRMFrame> Frames;
+	GetWorldFrames(Frames, 100.f);
+	if (Frames.Num() < 2)
 	{
-		OutCentre = T.GetLocation();
-		OutOut = -T.GetUnitAxis(EAxis::X);
-		OutUp = T.GetUnitAxis(EAxis::Z);
+		OutCentre = GetActorLocation();
+		OutOut = -GetActorForwardVector();
+		OutUp = GetActorUpVector();
 		return;
 	}
-	TArray<FRMFrame> Frames;
-	SampleFrames(mEnd, mControl1, mControl2, mEndUp, Frames, 100.f);
-	OutCentre = T.TransformPosition(mEnd);
-	OutOut = T.TransformVectorNoScale(Frames.Last().Fwd).GetSafeNormal();
-	OutUp = T.TransformVectorNoScale(Frames.Last().Up).GetSafeNormal();
+	const FRMFrame& F = Which == 0 ? Frames[0] : Frames.Last();
+	OutCentre = F.Pos;
+	OutOut = Which == 0 ? -F.Fwd : F.Fwd;
+	OutUp = F.Up;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -752,7 +821,7 @@ void ARMBuildableCurvedBeam::RebuildMesh()
 {
 	const FRMGameBeamMesh& Beam = GetGameBeamMesh(GetClass());
 	TArray<FRMFrame> Frames;
-	SampleFrames(mEnd, mControl1, mControl2, mEndUp, Frames);
+	GetFrames(Frames);
 	FRMMesh Mesh;
 	BuildMesh(Beam, Frames, Mesh);
 	mMesh->ClearAllMeshSections();

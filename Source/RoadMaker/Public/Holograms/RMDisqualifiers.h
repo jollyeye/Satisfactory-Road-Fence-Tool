@@ -96,6 +96,14 @@ public:
 };
 
 UCLASS()
+class ROADMAKER_API URMCD_BeamNothingToFollow : public UFGConstructDisqualifier
+{
+	GENERATED_BODY()
+public:
+	URMCD_BeamNothingToFollow() { mDisqfualifyingText = NSLOCTEXT("RoadMaker", "BeamNothingToFollow", "Aim at a road, a fence wall or an intersection curb"); }
+};
+
+UCLASS()
 class ROADMAKER_API URMCD_BeamTooLong : public UFGConstructDisqualifier
 {
 	GENERATED_BODY()

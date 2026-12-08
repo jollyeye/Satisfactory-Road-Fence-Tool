@@ -2,6 +2,8 @@
 #include "Buildables/RMBuildableCurvedBeam.h"
 #include "Holograms/RMDisqualifiers.h"
 #include "Holograms/RMBeamSnap.h"
+#include "Holograms/RMBeamFollow.h"
+#include "Hologram/FGHologramBuildModeDescriptor.h"
 #include "Holograms/RMHologramLook.h"
 #include "RoadMakerModule.h"
 #include "UI/RMScreenHint.h"
@@ -45,6 +47,8 @@ void ARMCurvedBeamHologram::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>
 	DOREPLIFETIME(ARMCurvedBeamHologram, mControl1);
 	DOREPLIFETIME(ARMCurvedBeamHologram, mControl2);
 	DOREPLIFETIME(ARMCurvedBeamHologram, mEndUp);
+	DOREPLIFETIME(ARMCurvedBeamHologram, mPathPoints);
+	DOREPLIFETIME(ARMCurvedBeamHologram, mPathUps);
 }
 
 void ARMCurvedBeamHologram::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -61,6 +65,12 @@ TSubclassOf<ARMBuildableCurvedBeam> ARMCurvedBeamHologram::GetBeamClass() const
 
 int32 ARMCurvedBeamHologram::GetBaseCostMultiplier() const
 {
+	if (IsFollowMode() && mPathPoints.Num() >= 2)
+	{
+		TArray<FRMFrame> Frames;
+		ARMBuildableCurvedBeam::SamplePathFrames(mPathPoints, mPathUps, Frames, 100.f);
+		return ARMBuildableCurvedBeam::CostUnits(Frames.Num() > 0 ? Frames.Last().Dist : 0.f);
+	}
 	return ARMBuildableCurvedBeam::CostUnits(ARMBuildableCurvedBeam::CurveLength(mEnd, mControl1, mControl2));
 }
 
@@ -96,6 +106,17 @@ void ARMCurvedBeamHologram::SetHologramLocationAndRotation(const FHitResult& hit
 		Place(); // locked (H): stays where it is, only the nudge and the scroll move it
 		return;
 	}
+	if (IsFollowMode())
+	{
+		FRMBeamCourse Course;
+		RMBeamFollow::Find(GetWorld(), hitResult, ARMBuildableCurvedBeam::MaxLength, Course);
+		mCoursePoints = MoveTemp(Course.Points);
+		mCourseUps = MoveTemp(Course.Ups);
+		mCourseRights = MoveTemp(Course.Rights);
+		mNudge = FVector::ZeroVector;
+		PlaceFollow();
+		return;
+	}
 	if (!hitResult.bBlockingHit)
 	{
 		mHasEnd = false;
@@ -114,8 +135,85 @@ void ARMCurvedBeamHologram::SetHologramLocationAndRotation(const FHitResult& hit
 	Place();
 }
 
+bool ARMCurvedBeamHologram::IsFollowMode() const
+{
+	return mBuildModeFollow && IsCurrentBuildMode(mBuildModeFollow);
+}
+
+void ARMCurvedBeamHologram::GetSupportedBuildModes_Implementation(TArray<TSubclassOf<UFGBuildGunModeDescriptor>>& out_buildmodes) const
+{
+	Super::GetSupportedBuildModes_Implementation(out_buildmodes);
+	if (mBuildModeTwoClicks)
+	{
+		out_buildmodes.AddUnique(TSubclassOf<UFGBuildGunModeDescriptor>(mBuildModeTwoClicks.Get()));
+	}
+	if (mBuildModeFollow)
+	{
+		out_buildmodes.AddUnique(TSubclassOf<UFGBuildGunModeDescriptor>(mBuildModeFollow.Get()));
+	}
+}
+
+void ARMCurvedBeamHologram::OnBuildModeChanged(TSubclassOf<UFGHologramBuildModeDescriptor> buildMode)
+{
+	Super::OnBuildModeChanged(buildMode);
+	// Either mode starts over (no half-placed base carried into Follow the Curve, or back).
+	mStep = 0;
+	mNudge = FVector::ZeroVector;
+	mScrollAtStepStart = GetScrollRotateValue();
+	mCoursePoints.Reset();
+	mPathPoints.Reset();
+	mPathUps.Reset();
+	mShownEnd = FVector(-1.f);
+	mShownPathKey = 0;
+	if (IsHologramLocked())
+	{
+		LockHologramPosition(false);
+	}
+}
+
+void ARMCurvedBeamHologram::PlaceFollow()
+{
+	mPathPoints.Reset();
+	mPathUps.Reset();
+	mSnapped = false;
+	mTwistDegrees = 0.f;
+	if (mCoursePoints.Num() < 2)
+	{
+		mHasEnd = false;
+		mLength = 0.f;
+		RebuildPreview();
+		UpdateHint();
+		return;
+	}
+	// The nudge: sideways (along each point's right) and up / down (its up); forward does nothing here.
+	TArray<FVector> World;
+	for (int32 I = 0; I < mCoursePoints.Num(); ++I)
+	{
+		World.Add(mCoursePoints[I] + mCourseRights[I] * mNudge.Y + mCourseUps[I] * mNudge.Z);
+	}
+	const FVector Fwd0 = (World[1] - World[0]).GetSafeNormal();
+	SetActorLocationAndRotation(World[0], FRotationMatrix::MakeFromXZ(Fwd0, mCourseUps[0]).Rotator());
+	const FTransform& T = GetActorTransform();
+	for (int32 I = 0; I < World.Num(); ++I)
+	{
+		mPathPoints.Add(T.InverseTransformPosition(World[I]));
+		mPathUps.Add(T.InverseTransformVectorNoScale(mCourseUps[I]));
+	}
+	TArray<FRMFrame> Frames;
+	ARMBuildableCurvedBeam::SamplePathFrames(mPathPoints, mPathUps, Frames, 100.f);
+	mLength = Frames.Num() > 0 ? Frames.Last().Dist : 0.f;
+	mHasEnd = mLength >= ARMBuildableCurvedBeam::MinLength && mLength <= ARMBuildableCurvedBeam::MaxLength + 100.f;
+	RebuildPreview();
+	UpdateHint();
+}
+
 void ARMCurvedBeamHologram::Place()
 {
+	if (IsFollowMode())
+	{
+		PlaceFollow();
+		return;
+	}
 	const FVector Normal = mAimNormal;
 	const float Scroll = static_cast<float>(GetScrollRotateValue() - mScrollAtStepStart);
 	// The up an end has before scrolling: another beam's own (continuing it), the grid's axis nearest Want, or Want.
@@ -229,6 +327,10 @@ bool ARMCurvedBeamHologram::DoMultiStepPlacement(bool isInputFromARelease)
 		return false;
 	}
 	mLastClickTime = Now;
+	if (IsFollowMode())
+	{
+		return mHasEnd; // one click
+	}
 	if (mStep == 0)
 	{
 		if (mHasEnd)
@@ -249,6 +351,14 @@ bool ARMCurvedBeamHologram::DoMultiStepPlacement(bool isInputFromARelease)
 
 void ARMCurvedBeamHologram::CheckValidPlacement()
 {
+	if (IsFollowMode())
+	{
+		if (!mHasEnd)
+		{
+			AddConstructDisqualifier(URMCD_BeamNothingToFollow::StaticClass());
+		}
+		return;
+	}
 	// No Super call on purpose (see the gantry): the beam goes from surface to surface, anything in between is fine.
 	if (mStep == 1 && mLength < ARMBuildableCurvedBeam::MinLength)
 	{
@@ -264,6 +374,15 @@ void ARMCurvedBeamHologram::UpdateHint()
 {
 	const FText Snapped = mSnapped ? NSLOCTEXT("RoadMaker", "CurvedBeamSnapped", " (on a snap point)") : FText::GetEmpty();
 	FText Hint;
+	if (IsFollowMode())
+	{
+		RMScreenHint::Show(GetWorld(), mHasEnd
+			? FText::Format(NSLOCTEXT("RoadMaker", "CurvedBeamFollowHint", "Curved Beam, Follow the Curve: {0} m along it (click to build; H, then the nudge keys: sideways, up / down)"),
+				FText::AsNumber(FMath::RoundToInt(mLength / 100.f)))
+			: NSLOCTEXT("RoadMaker", "CurvedBeamFollowAimHint", "Curved Beam, Follow the Curve: aim at a road (its top every 1 m across, its edges, the arch under it), a fence wall or an intersection curb"),
+			!mHasEnd);
+		return;
+	}
 	if (mStep == 0)
 	{
 		Hint = NSLOCTEXT("RoadMaker", "CurvedBeamBaseHint", "Curved Beam: click a surface for the base (scroll turns the base)");
@@ -287,7 +406,14 @@ void ARMCurvedBeamHologram::ConfigureActor(AFGBuildable* inBuildable) const
 	Super::ConfigureActor(inBuildable);
 	if (ARMBuildableCurvedBeam* Beam = Cast<ARMBuildableCurvedBeam>(inBuildable))
 	{
-		Beam->SetShape(mEnd, mControl1, mControl2, mEndUp);
+		if (IsFollowMode() && mPathPoints.Num() >= 2)
+		{
+			Beam->SetPath(mPathPoints, mPathUps);
+		}
+		else
+		{
+			Beam->SetShape(mEnd, mControl1, mControl2, mEndUp);
+		}
 		Beam->SetCostMultiplier(GetBaseCostMultiplier());
 	}
 }
@@ -310,6 +436,33 @@ AActor* ARMCurvedBeamHologram::Construct(TArray<AActor*>& out_children, FNetCons
 
 void ARMCurvedBeamHologram::RebuildPreview()
 {
+	if (IsFollowMode())
+	{
+		uint32 Key = GetTypeHash(mPathPoints.Num());
+		for (const FVector& P : mPathPoints)
+		{
+			Key = HashCombine(Key, GetTypeHash(P));
+		}
+		Key = HashCombine(Key, GetTypeHash(GetActorLocation()));
+		if (Key == mShownPathKey)
+		{
+			return;
+		}
+		mShownPathKey = Key;
+		mShownEnd = FVector(-1.f); // the two-click preview is made again when back in that mode
+		mPreviewMesh->ClearAllMeshSections();
+		if (mPathPoints.Num() >= 2)
+		{
+			TArray<FRMFrame> Frames;
+			ARMBuildableCurvedBeam::SamplePathFrames(mPathPoints, mPathUps, Frames);
+			FRMMesh Mesh;
+			ARMBuildableCurvedBeam::BuildMesh(ARMBuildableCurvedBeam::GetGameBeamMesh(GetBeamClass()), Frames, Mesh);
+			Mesh.ApplyToSection(mPreviewMesh, 0, false);
+		}
+		UpdateHologramLook();
+		return;
+	}
+	mShownPathKey = 0;
 	if (mShownEnd.Equals(mEnd, 0.5f) && mShownControl1.Equals(mControl1, 0.5f) && mShownControl2.Equals(mControl2, 0.5f)
 		&& mShownEndUp.Equals(mEndUp, 0.001f))
 	{

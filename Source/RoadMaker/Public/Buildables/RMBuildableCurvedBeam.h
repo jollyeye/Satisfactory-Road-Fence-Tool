@@ -60,6 +60,18 @@ public:
 	/** Server, before the beam finishes spawning: the shape in actor space (see the file comment). */
 	void SetShape(const FVector& End, const FVector& Control1, const FVector& Control2, const FVector& EndUp);
 
+	/**
+	 * Server, before the beam finishes spawning (Follow the Curve, 1.8.0): the beam along a path instead of the Bezier,
+	 * points about 1 m apart with their ups, actor space (the first point at the origin, leaving along +X).
+	 */
+	void SetPath(const TArray<FVector>& Points, const TArray<FVector>& Ups);
+
+	/** Frames along this beam, actor space (its path, else its Bezier), about every Step cm. */
+	void GetFrames(TArray<FRMFrame>& Out, float Step = 25.f) const;
+
+	/** Frames along a path (points with ups, about 1 m apart): a smooth curve through the points (Catmull-Rom). */
+	static void SamplePathFrames(const TArray<FVector>& Points, const TArray<FVector>& Ups, TArray<FRMFrame>& Out, float Step = 25.f);
+
 	/** Frames along the beam's centre line, world space (about every Step cm). */
 	void GetWorldFrames(TArray<FRMFrame>& Out, float Step = 25.f) const;
 
@@ -127,4 +139,11 @@ protected:
 
 	UPROPERTY(SaveGame, ReplicatedUsing = OnRep_Shape)
 	FVector mEndUp = FVector::UpVector;
+
+	/** Follow the Curve: the path (actor space) and its ups; empty: the Bezier above. */
+	UPROPERTY(SaveGame, ReplicatedUsing = OnRep_Shape)
+	TArray<FVector> mPathPoints;
+
+	UPROPERTY(SaveGame, ReplicatedUsing = OnRep_Shape)
+	TArray<FVector> mPathUps;
 };

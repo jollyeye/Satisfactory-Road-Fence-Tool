@@ -2,11 +2,15 @@
 // straight out; scroll turns the base about that line), then aim at a surface and click for the end (the beam arrives
 // straight into it; scroll turns the end). The beam is a cubic Bezier curve between them and twists evenly from the
 // base's turn to the end's, the shortest way round. The base stays until the beam is built or the build gun is put away.
+// Second build mode, Follow the Curve: aimed at a road, a fence wall or an intersection curb, the beam follows it
+// (RMBeamFollow); one click builds it; the nudge (H) moves it sideways and up / down.
 #pragma once
 
 #include "CoreMinimal.h"
 #include "Hologram/FGBuildableHologram.h"
 #include "RMCurvedBeamHologram.generated.h"
+
+class UFGHologramBuildModeDescriptor;
 
 class UProceduralMeshComponent;
 
@@ -33,6 +37,8 @@ public:
 	virtual void ConfigureActor(AFGBuildable* inBuildable) const override;
 	virtual AActor* Construct(TArray<AActor*>& out_children, FNetConstructionID constructionID) override;
 
+	virtual void GetSupportedBuildModes_Implementation(TArray<TSubclassOf<UFGBuildGunModeDescriptor>>& out_buildmodes) const override;
+	virtual void OnBuildModeChanged(TSubclassOf<UFGHologramBuildModeDescriptor> buildMode) override;
 	virtual void SetMaterialState(EHologramMaterialState state) override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
@@ -49,6 +55,26 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, Category = "Road Maker")
 	UProceduralMeshComponent* mPreviewMesh;
+
+	/** Build modes: two clicks (the default) and Follow the Curve. */
+	UPROPERTY(EditDefaultsOnly, Category = "Road Maker")
+	TSubclassOf<UFGHologramBuildModeDescriptor> mBuildModeTwoClicks;
+	UPROPERTY(EditDefaultsOnly, Category = "Road Maker")
+	TSubclassOf<UFGHologramBuildModeDescriptor> mBuildModeFollow;
+
+	bool IsFollowMode() const;
+	/** Follow the Curve: the beam along the course found at the aim, with the nudge. */
+	void PlaceFollow();
+
+	/** Follow the Curve: the course (world space) and the beam's path in its actor space (sent to the server). */
+	TArray<FVector> mCoursePoints;
+	TArray<FVector> mCourseUps;
+	TArray<FVector> mCourseRights;
+	UPROPERTY(Replicated, CustomSerialization)
+	TArray<FVector> mPathPoints;
+	UPROPERTY(Replicated, CustomSerialization)
+	TArray<FVector> mPathUps;
+	uint32 mShownPathKey = 0;
 
 	/** 0: placing the base; 1: placing the end. */
 	UPROPERTY(Replicated, CustomSerialization)
