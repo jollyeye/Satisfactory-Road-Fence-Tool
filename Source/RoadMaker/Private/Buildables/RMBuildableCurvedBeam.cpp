@@ -1,45 +1,35 @@
 #include "Buildables/RMBuildableCurvedBeam.h"
 #include "RoadMakerModule.h"
-#include "FGBuildableBeam.h"
 #include "InstanceData.h"
+#include "KismetProceduralMeshLibrary.h"
 #include "ProceduralMeshComponent.h"
-#include "Components/SplineMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Net/UnrealNetwork.h"
 
 ARMBuildableCurvedBeam::ARMBuildableCurvedBeam(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer)
 {
-	mLODDistance = 0.f; // the game's mesh has its own detail levels
+	mLODDistance = 0.f;
 }
 
 void ARMBuildableCurvedBeam::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(ARMBuildableCurvedBeam, mEnd);
-	DOREPLIFETIME(ARMBuildableCurvedBeam, mControl);
+	DOREPLIFETIME(ARMBuildableCurvedBeam, mControl1);
+	DOREPLIFETIME(ARMBuildableCurvedBeam, mControl2);
 	DOREPLIFETIME(ARMBuildableCurvedBeam, mEndUp);
 }
 
-void ARMBuildableCurvedBeam::SetShape(const FVector& End, const FVector& Control, const FVector& EndUp)
+void ARMBuildableCurvedBeam::SetShape(const FVector& End, const FVector& Control1, const FVector& Control2, const FVector& EndUp)
 {
 	mEnd = End;
-	mControl = Control;
+	mControl1 = Control1;
+	mControl2 = Control2;
 	mEndUp = EndUp.GetSafeNormal();
 	if (HasActorBegunPlay())
 	{
 		RebuildMesh();
-	}
-}
-
-void ARMBuildableCurvedBeam::GetBlueprintPreviewParts(TArray<UStaticMeshComponent*>& Out) const
-{
-	for (USplineMeshComponent* Part : mParts)
-	{
-		if (Part)
-		{
-			Out.Add(Part);
-		}
 	}
 }
 
@@ -49,15 +39,17 @@ void ARMBuildableCurvedBeam::GetBlueprintPreviewParts(TArray<UStaticMeshComponen
 
 namespace
 {
-	FVector Bezier(const FVector& C, const FVector& B, float U)
+	/** Cubic Bezier starting at the origin. */
+	FVector Bezier(const FVector& C1, const FVector& C2, const FVector& B, float U)
 	{
-		// Start at the origin: (1-u)^2 * 0 + 2(1-u)u C + u^2 B.
-		return 2.f * (1.f - U) * U * C + U * U * B;
+		const float V = 1.f - U;
+		return 3.f * V * V * U * C1 + 3.f * V * U * U * C2 + U * U * U * B;
 	}
 
-	FVector BezierDerivative(const FVector& C, const FVector& B, float U)
+	FVector BezierDerivative(const FVector& C1, const FVector& C2, const FVector& B, float U)
 	{
-		return 2.f * (1.f - U) * C + 2.f * U * (B - C);
+		const float V = 1.f - U;
+		return 3.f * V * V * C1 + 6.f * V * U * (C2 - C1) + 3.f * U * U * (B - C2);
 	}
 
 	/** Signed angle (radians) turning From onto To around Axis (right hand), both square to Axis. */
@@ -73,66 +65,45 @@ namespace
 		return P.SizeSquared() > 1e-6f ? P.GetSafeNormal() : Fallback;
 	}
 
-	/** Spline mesh slice axes (mesh axis indices) for each forward axis: X -> (Y, Z), Y -> (Z, X), Z -> (X, Y). */
-	constexpr int32 SliceRight[3] = { 1, 2, 0 };
-	constexpr int32 SliceUp[3] = { 2, 0, 1 };
-
-	/** Longest spline piece (cm): longer tiles are squeezed a little so curves stay round. */
-	constexpr float MaxPieceLength = 200.f;
+	/** Mesh axes across the beam for each axis along it: X -> (Y, Z), Y -> (Z, X), Z -> (X, Y) (right handed). */
+	constexpr int32 AcrossRight[3] = { 1, 2, 0 };
+	constexpr int32 AcrossUp[3] = { 2, 0, 1 };
 }
 
-FVector ARMBuildableCurvedBeam::ControlPoint(const FVector& End, const FVector& EndDir)
+void ARMBuildableCurvedBeam::ControlPoints(const FVector& End, const FVector& EndDir, FVector& OutControl1, FVector& OutControl2)
 {
 	const float D = End.Size();
-	const FVector U = FVector::ForwardVector;          // out of the base
-	const FVector V = -EndDir.GetSafeNormal();         // out of the end's surface
-	const FVector Fallback = (U * (0.5f * D) + End + V * (0.5f * D)) * 0.5f;
-	if (D < 1.f)
+	const FVector Dir = EndDir.GetSafeNormal();
+	// Turn between the two end directions; handles of (4/3) tan(turn/4) * radius, the radius of a circular arc with
+	// this turn over this distance: d / 3 straight, 2d / 3 for a half circle.
+	const float Turn = FMath::Acos(FMath::Clamp(FVector::DotProduct(FVector::ForwardVector, Dir), -1.f, 1.f));
+	float Handle = D / 3.f;
+	if (Turn > 0.01f)
 	{
-		return Fallback;
+		Handle = D * (4.f / 3.f) * FMath::Tan(Turn / 4.f) / (2.f * FMath::Max(FMath::Sin(Turn / 2.f), 0.05f));
 	}
-	// Closest points of the lines t * U and End + s * V.
-	const FVector W0 = -End;
-	const float B = FVector::DotProduct(U, V);
-	const float Dd = FVector::DotProduct(U, W0);
-	const float E = FVector::DotProduct(V, W0);
-	const float Den = 1.f - B * B;
-	if (Den < 0.05f)
-	{
-		return Fallback; // (nearly) parallel lines: straight on, or an arch between two faces looking the same way
-	}
-	const float T = (B * E - Dd) / Den;
-	const float S = (E - B * Dd) / Den;
-	if (T < 0.1f * D || S < 0.1f * D || T > 2.f * D || S > 2.f * D)
-	{
-		return Fallback; // the lines meet behind one of the ends, or very far out
-	}
-	const FVector P = U * T;
-	const FVector Q = End + V * S;
-	if (FVector::Dist(P, Q) > 0.5f * D)
-	{
-		return Fallback; // they pass far from each other
-	}
-	return (P + Q) * 0.5f;
+	OutControl1 = FVector::ForwardVector * Handle;
+	OutControl2 = End - Dir * Handle;
 }
 
-float ARMBuildableCurvedBeam::CurveLength(const FVector& End, const FVector& Control)
+float ARMBuildableCurvedBeam::CurveLength(const FVector& End, const FVector& Control1, const FVector& Control2)
 {
 	float Length = 0.f;
 	FVector Prev = FVector::ZeroVector;
 	constexpr int32 N = 64;
 	for (int32 I = 1; I <= N; ++I)
 	{
-		const FVector P = Bezier(Control, End, static_cast<float>(I) / N);
+		const FVector P = Bezier(Control1, Control2, End, static_cast<float>(I) / N);
 		Length += FVector::Dist(Prev, P);
 		Prev = P;
 	}
 	return Length;
 }
 
-void ARMBuildableCurvedBeam::SampleFrames(const FVector& End, const FVector& Control, const FVector& EndUp, TArray<FRMFrame>& Out, float Step)
+void ARMBuildableCurvedBeam::SampleFrames(const FVector& End, const FVector& Control1, const FVector& Control2, const FVector& EndUp,
+	TArray<FRMFrame>& Out, float Step)
 {
-	const float Length = CurveLength(End, Control);
+	const float Length = CurveLength(End, Control1, Control2);
 	const int32 N = FMath::Clamp(FMath::CeilToInt(Length / FMath::Max(Step, 1.f)), 8, 512);
 	Out.Reset(N + 1);
 	// Up carried along the curve without turning about it (each step: the last up made square to the new direction).
@@ -141,8 +112,8 @@ void ARMBuildableCurvedBeam::SampleFrames(const FVector& End, const FVector& Con
 	{
 		const float U = static_cast<float>(I) / N;
 		FRMFrame F;
-		F.Pos = Bezier(Control, End, U);
-		F.Fwd = BezierDerivative(Control, End, U).GetSafeNormal();
+		F.Pos = Bezier(Control1, Control2, End, U);
+		F.Fwd = BezierDerivative(Control1, Control2, End, U).GetSafeNormal();
 		if (F.Fwd.IsNearlyZero())
 		{
 			F.Fwd = I > 0 ? Out.Last().Fwd : FVector::ForwardVector;
@@ -161,15 +132,56 @@ void ARMBuildableCurvedBeam::SampleFrames(const FVector& End, const FVector& Con
 	for (FRMFrame& F : Out)
 	{
 		F.Up = F.Up.RotateAngleAxisRad(Twist * F.Dist / Total, F.Fwd).GetSafeNormal();
-		F.Right = FVector::CrossProduct(F.Up, F.Fwd).GetSafeNormal();
+		F.Right = FVector::CrossProduct(F.Up, F.Fwd).GetSafeNormal(); // Right x Up = Fwd
 	}
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// The game's beam mesh
+// The game beam's look
 // ---------------------------------------------------------------------------------------------------------------------
 
-const FRMGameBeamMesh& ARMBuildableCurvedBeam::GetGameBeamMesh(TSubclassOf<AFGBuildable> BeamClass)
+namespace
+{
+	struct FRawMesh
+	{
+		TArray<FVector> Verts;
+		TArray<int32> Tris;
+		TArray<FVector> Normals;
+		TArray<FVector2D> UVs;
+		TArray<FVector> Tangents;
+	};
+
+	/** A plain box filling Box, its axis along Along (side faces only: the ends sit on surfaces). */
+	void MakeBox(const FBox& Box, int32 Along, FRawMesh& Out)
+	{
+		const int32 R = AcrossRight[Along];
+		const int32 U = AcrossUp[Along];
+		const float L = Box.Max[Along] - Box.Min[Along];
+		auto Corner = [&](float A, float B, float C) { FVector V; V[R] = A; V[U] = B; V[Along] = C; return V; };
+		// Faces: +up, +right, -up, -right; corners counter clockwise seen from outside.
+		const float R0 = Box.Min[R], R1 = Box.Max[R], U0 = Box.Min[U], U1 = Box.Max[U];
+		const FVector2D Across[4][2] = { { {R1, U1}, {R0, U1} }, { {R1, U0}, {R1, U1} }, { {R0, U0}, {R1, U0} }, { {R0, U1}, {R0, U0} } };
+		const FVector2D Normals[4] = { {0, 1}, {1, 0}, {0, -1}, {-1, 0} };
+		for (int32 F = 0; F < 4; ++F)
+		{
+			const int32 Base = Out.Verts.Num();
+			FVector N; N[R] = Normals[F].X; N[U] = Normals[F].Y; N[Along] = 0.f;
+			for (int32 K = 0; K < 4; ++K)
+			{
+				const FVector2D P = Across[F][K % 2];
+				const float A = K < 2 ? Box.Min[Along] : Box.Max[Along];
+				Out.Verts.Add(Corner(P.X, P.Y, A));
+				Out.Normals.Add(N);
+				Out.UVs.Add(FVector2D(K % 2, (A - Box.Min[Along]) / FMath::Max(L, 1.f)));
+			}
+			// 0,1 at the start; 2,3 at the end (2 beside 0).
+			// UE's front faces: (B - A) x (C - A) points inwards (see GRMFlipWinding).
+			Out.Tris.Append({ Base + 0, Base + 2, Base + 1, Base + 1, Base + 2, Base + 3 });
+		}
+	}
+}
+
+const FRMGameBeamMesh& ARMBuildableCurvedBeam::GetGameBeamMesh(TSubclassOf<ARMBuildableCurvedBeam> BeamClass)
 {
 	static TMap<UClass*, FRMGameBeamMesh> Cache;
 	if (const FRMGameBeamMesh* Found = Cache.Find(BeamClass.Get()))
@@ -177,211 +189,285 @@ const FRMGameBeamMesh& ARMBuildableCurvedBeam::GetGameBeamMesh(TSubclassOf<AFGBu
 		return *Found;
 	}
 	FRMGameBeamMesh& Out = Cache.Add(BeamClass.Get());
+	const ARMBuildableCurvedBeam* CDO = BeamClass ? BeamClass->GetDefaultObject<ARMBuildableCurvedBeam>() : nullptr;
 
-	// The game's beams are lightweight buildables: their meshes are in the class's instance data.
-	TArray<FInstanceData> Instances;
-	FString Source;
-	if (AFGBuildable* CDO = BeamClass ? BeamClass->GetDefaultObject<AFGBuildable>() : nullptr)
+	// The game's beams are lightweight buildables: their mesh and how it lies in the actor are in the class's
+	// instance data. The game beam runs along its actor's X; its up is the actor's Z.
+	UStaticMesh* Mesh = nullptr;
+	FTransform Rel = FTransform::Identity;
+	bool bHaveRel = false;
+	if (const AFGBuildable* Game = CDO && CDO->mGameBeamClass ? CDO->mGameBeamClass->GetDefaultObject<AFGBuildable>() : nullptr)
 	{
-		if (UAbstractInstanceDataObject* Data = CDO->GetLightweightInstanceData())
+		if (UAbstractInstanceDataObject* Data = Game->GetLightweightInstanceData())
 		{
-			Instances = Data->GetInstanceData();
-			Source = TEXT("instance data");
-		}
-		if (!Instances.ContainsByPredicate([](const FInstanceData& I) { return I.StaticMesh != nullptr; }))
-		{
-			if (AFGBuildableBeam* Beam = Cast<AFGBuildableBeam>(CDO))
+			for (const FInstanceData& I : Data->GetInstanceData())
 			{
-				Instances = Beam->GetActorLightweightInstanceData_Implementation();
-				Source = TEXT("beam instance data");
+				if (I.StaticMesh)
+				{
+					Mesh = I.StaticMesh;
+					Rel = I.RelativeTransform;
+					bHaveRel = true;
+					if (I.OverridenMaterials.Num() > 0 && I.OverridenMaterials[0])
+					{
+						Out.Material = I.OverridenMaterials[0];
+					}
+					break;
+				}
 			}
 		}
 	}
-	const FInstanceData* Inst = Instances.FindByPredicate([](const FInstanceData& I) { return I.StaticMesh != nullptr; });
-	FTransform Rel = FTransform::Identity;
-	if (Inst)
+	if (!Mesh)
 	{
-		Out.Mesh = Inst->StaticMesh;
-		Rel = Inst->RelativeTransform;
-		for (UMaterialInterface* M : Inst->OverridenMaterials)
-		{
-			Out.Materials.Add(M);
-		}
+		Mesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/FactoryGame/Buildable/Building/Pillars/Mesh/SM_BeamPainted_01.SM_BeamPainted_01"));
 	}
-	else
+	if (!Mesh)
 	{
-		// Fallback: the game's H-beam the Sign Gantry uses (runs along its Z).
-		Out.Mesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/FactoryGame/Buildable/Building/Pillars/Mesh/SM_Beam_04.SM_Beam_04"));
-		Rel = FTransform(FRotator(0.f, 90.f, -90.f));
-		Source = TEXT("fallback H-beam");
-	}
-	if (!Out.Mesh)
-	{
-		UE_LOG(LogRoadMaker, Warning, TEXT("Curved beam: no game beam mesh found for %s"), *GetNameSafe(BeamClass.Get()));
+		UE_LOG(LogRoadMaker, Warning, TEXT("Curved beam: no game beam mesh found"));
 		return Out;
 	}
-	Out.Mesh->AddToRoot(); // kept for good (shared by every curved beam)
-
-	// Which mesh axis runs along the beam (the game beam runs along its actor's X), and where its up is.
-	const FQuat ToMesh = Rel.GetRotation().Inverse();
-	const FVector AlongMesh = ToMesh.RotateVector(FVector::ForwardVector);
-	const FVector UpMesh = ToMesh.RotateVector(FVector::UpVector);
-	const FVector AbsAlong = AlongMesh.GetAbs();
-	Out.ForwardAxis = AbsAlong.X >= AbsAlong.Y && AbsAlong.X >= AbsAlong.Z ? 0 : (AbsAlong.Y >= AbsAlong.Z ? 1 : 2);
-	const int32 R = SliceRight[Out.ForwardAxis];
-	const int32 Up = SliceUp[Out.ForwardAxis];
-	// Roll turning the slice's up onto the mesh's up (see PlaceParts).
-	Out.RollOffset = -FMath::Atan2(UpMesh[R], UpMesh[Up]);
-
-	const FBox Box = Out.Mesh->GetBoundingBox();
-	const FVector Scale = Rel.GetScale3D().GetAbs();
-	const FVector Size = Box.GetSize();
-	const FVector Center = Box.GetCenter();
-	Out.TileLength = FMath::Max(Size[Out.ForwardAxis], 10.f);
-	FVector2D Half(Size[R] * Scale[R] * 0.5f, Size[Up] * Scale[Up] * 0.5f);
-	if (FMath::Abs(FMath::Sin(Out.RollOffset)) > 0.7f)
+	Mesh->AddToRoot(); // shared by every curved beam, kept for good
+	if (!Out.Material)
 	{
-		Half = FVector2D(Half.Y, Half.X); // turned a quarter: the mesh's width is the beam's height
+		Out.Material = Mesh->GetMaterial(0);
+	}
+
+	// Mesh axis along the beam (and which way), the mesh's up, its scale.
+	const FQuat ToMesh = Rel.GetRotation().Inverse();
+	const FVector AlongMesh = bHaveRel ? ToMesh.RotateVector(FVector::ForwardVector) : FVector(0, 0, 1);
+	const FVector UpMesh = bHaveRel ? ToMesh.RotateVector(FVector::UpVector) : FVector(0, 1, 0);
+	const FVector Scale = Rel.GetScale3D().GetAbs();
+	const FVector AbsAlong = AlongMesh.GetAbs();
+	const int32 F = AbsAlong.X >= AbsAlong.Y && AbsAlong.X >= AbsAlong.Z ? 0 : (AbsAlong.Y >= AbsAlong.Z ? 1 : 2);
+	const int32 R = AcrossRight[F];
+	const int32 U = AcrossUp[F];
+	const float Sign = AlongMesh[F] >= 0.f ? 1.f : -1.f;
+	const FBox Box = Mesh->GetBoundingBox();
+	const float L = FMath::Max(Box.Max[F] - Box.Min[F], 1.f);
+	// Across: (right, up) = mesh (R, U) scaled and centred, mirrored if the mesh runs backwards (keeps it right
+	// handed), then turned so the mesh's up is the beam's up.
+	const float Mirror = Sign;
+	const FVector2D Centre(Box.GetCenter()[R] * Scale[R], Box.GetCenter()[U] * Scale[U]);
+	const float Theta = FMath::Atan2(UpMesh[R] * Mirror, UpMesh[U]);
+	const float CosT = FMath::Cos(Theta), SinT = FMath::Sin(Theta);
+	auto Turn = [&](float X, float Y) { return FVector2D(X * CosT - Y * SinT, X * SinT + Y * CosT); };
+	auto AcrossPos = [&](const FVector& V) { return Turn((V[R] * Scale[R] - Centre.X) * Mirror, V[U] * Scale[U] - Centre.Y); };
+	auto AcrossDir = [&](const FVector& V) { return Turn(V[R] * Mirror, V[U]).GetSafeNormal(); };
+	auto AlongOf = [&](const FVector& V) { return Sign > 0.f ? V[F] - Box.Min[F] : Box.Max[F] - V[F]; };
+
+	// The mesh's vertices: copied in the editor (asset script), or read now if the game keeps them, or a box.
+	FRawMesh Raw;
+	if (CDO && CDO->mBakedVertices.Num() > 0 && CDO->mBakedTriangles.Num() > 0
+		&& CDO->mBakedNormals.Num() == CDO->mBakedVertices.Num() && CDO->mBakedUVs.Num() == CDO->mBakedVertices.Num())
+	{
+		Raw.Verts = CDO->mBakedVertices;
+		Raw.Tris = CDO->mBakedTriangles;
+		Raw.Normals = CDO->mBakedNormals;
+		Raw.UVs = CDO->mBakedUVs;
+		Raw.Tangents = CDO->mBakedTangents;
+		Out.Source = TEXT("copied in the editor");
+	}
+	else if (Mesh->bAllowCPUAccess)
+	{
+		TArray<FProcMeshTangent> Tangents;
+		UKismetProceduralMeshLibrary::GetSectionFromStaticMesh(Mesh, 0, 0, Raw.Verts, Raw.Tris, Raw.Normals, Raw.UVs, Tangents);
+		for (const FProcMeshTangent& T : Tangents)
+		{
+			Raw.Tangents.Add(T.TangentX);
+		}
+		Out.Source = TEXT("read from the mesh");
+	}
+
+	// Ring (side faces) and caps from the raw mesh. Every side vertex must be at one end or the other.
+	auto Extract = [&](const FRawMesh& M) -> bool
+	{
+		Out.Ring.Reset();
+		Out.SideTris.Reset();
+		Out.CapVerts.Reset();
+		Out.StartCapTris.Reset();
+		Out.EndCapTris.Reset();
+		const int32 NV = M.Verts.Num();
+		if (NV == 0 || M.Normals.Num() != NV || M.UVs.Num() != NV)
+		{
+			return false;
+		}
+		TArray<int32> RingOf;
+		RingOf.Init(INDEX_NONE, NV);
+		TArray<uint8> AtEnd; // 0 start, 1 end
+		AtEnd.Init(0, NV);
+		auto IsSide = [&](int32 V) { return FMath::Abs(M.Normals[V].GetSafeNormal()[F]) < 0.5f; };
+		for (int32 V = 0; V < NV; ++V)
+		{
+			const float A = AlongOf(M.Verts[V]);
+			AtEnd[V] = A > L * 0.5f ? 1 : 0;
+			if (IsSide(V) && FMath::Min(A, L - A) > 1.f)
+			{
+				return false; // a ring in the middle of the mesh: not handled
+			}
+		}
+		// Start ring.
+		for (int32 V = 0; V < NV; ++V)
+		{
+			if (IsSide(V) && AtEnd[V] == 0)
+			{
+				FRMGameBeamMesh::FRingVert E;
+				E.Pos = AcrossPos(M.Verts[V]);
+				E.Normal = AcrossDir(M.Normals[V]);
+				E.UV = M.UVs[V];
+				E.UVPerCm = FVector2D::ZeroVector;
+				const FVector T = M.Tangents.IsValidIndex(V) ? M.Tangents[V] : FVector::ZeroVector;
+				const FVector2D TA = Turn(T[R] * Mirror, T[U]);
+				E.Tangent = T.IsNearlyZero() ? FVector(0, 0, 1) : FVector(TA.X, TA.Y, T[F] * Sign).GetSafeNormal();
+				RingOf[V] = Out.Ring.Add(E);
+			}
+		}
+		// End vertices: the start vertex in the same place with the same normal (the nearest UV).
+		TArray<bool> HasPartner;
+		HasPartner.Init(false, Out.Ring.Num());
+		for (int32 V = 0; V < NV; ++V)
+		{
+			if (!IsSide(V) || AtEnd[V] == 0)
+			{
+				continue;
+			}
+			const FVector2D P = AcrossPos(M.Verts[V]);
+			const FVector2D N = AcrossDir(M.Normals[V]);
+			int32 Best = INDEX_NONE;
+			float BestUV = TNumericLimits<float>::Max();
+			for (int32 S = 0; S < NV; ++S)
+			{
+				if (RingOf[S] == INDEX_NONE || AtEnd[S] != 0)
+				{
+					continue;
+				}
+				const FRMGameBeamMesh::FRingVert& E = Out.Ring[RingOf[S]];
+				if (FVector2D::Distance(E.Pos, P) < 0.5f && FVector2D::DotProduct(E.Normal, N) > 0.99f)
+				{
+					const float D = FVector2D::Distance(E.UV, M.UVs[V]);
+					if (D < BestUV)
+					{
+						BestUV = D;
+						Best = RingOf[S];
+					}
+				}
+			}
+			if (Best == INDEX_NONE)
+			{
+				return false;
+			}
+			RingOf[V] = Best;
+			if (!HasPartner[Best])
+			{
+				HasPartner[Best] = true;
+				Out.Ring[Best].UVPerCm = (M.UVs[V] - Out.Ring[Best].UV) / L;
+			}
+		}
+		// Triangles.
+		for (int32 T = 0; T + 2 < M.Tris.Num(); T += 3)
+		{
+			const int32 V0 = M.Tris[T], V1 = M.Tris[T + 1], V2 = M.Tris[T + 2];
+			if (!M.Verts.IsValidIndex(V0) || !M.Verts.IsValidIndex(V1) || !M.Verts.IsValidIndex(V2))
+			{
+				continue;
+			}
+			const bool bSide = IsSide(V0) && IsSide(V1) && IsSide(V2);
+			if (bSide)
+			{
+				for (int32 V : { V0, V1, V2 })
+				{
+					Out.SideTris.Add(FIntPoint(RingOf[V], AtEnd[V]));
+				}
+			}
+			else if (!IsSide(V0) && !IsSide(V1) && !IsSide(V2))
+			{
+				TArray<int32>& Cap = AtEnd[V0] ? Out.EndCapTris : Out.StartCapTris;
+				for (int32 V : { V0, V1, V2 })
+				{
+					FRMGameBeamMesh::FCapVert C;
+					C.Pos = AcrossPos(M.Verts[V]);
+					C.UV = M.UVs[V];
+					Cap.Add(Out.CapVerts.Add(C));
+				}
+			}
+		}
+		return Out.IsValid();
+	};
+
+	if (!Extract(Raw))
+	{
+		if (Raw.Verts.Num() > 0)
+		{
+			UE_LOG(LogRoadMaker, Warning, TEXT("Curved beam: the mesh's shape (%s, %d vertices) can't be swept, using a plain box"), *Out.Source, Raw.Verts.Num());
+		}
+		FRawMesh BoxMesh;
+		MakeBox(Box, F, BoxMesh);
+		Out.Source = TEXT("plain box");
+		Extract(BoxMesh);
+	}
+	FVector2D Half(0.f, 0.f);
+	for (const FRMGameBeamMesh::FRingVert& E : Out.Ring)
+	{
+		Half.X = FMath::Max(Half.X, FMath::Abs(E.Pos.X));
+		Half.Y = FMath::Max(Half.Y, FMath::Abs(E.Pos.Y));
 	}
 	Out.HalfSection = Half;
-	Out.SectionOffset = FVector2D(-Center[R] * Scale[R], -Center[Up] * Scale[Up]);
 
-	UE_LOG(LogRoadMaker, Log, TEXT("Curved beam: %s from %s (%s): bounds %s, forward axis %d, tile %.0f cm, section %.0f x %.0f cm, roll offset %.0f deg, offset %s, %d vertices, %d override materials"),
-		*Out.Mesh->GetPathName(), *GetNameSafe(BeamClass.Get()), *Source, *Box.ToString(), Out.ForwardAxis, Out.TileLength,
-		Half.X * 2.f, Half.Y * 2.f, FMath::RadiansToDegrees(Out.RollOffset), *Out.SectionOffset.ToString(),
-		Out.Mesh->GetNumVertices(0), Out.Materials.Num());
+	UE_LOG(LogRoadMaker, Log, TEXT("Curved beam: %s (%s), material %s: along mesh axis %d (%s), turned %.0f deg, %.0f x %.0f cm, %d ring vertices, %d side and %d + %d cap triangles"),
+		*Mesh->GetPathName(), *Out.Source, *GetPathNameSafe(Out.Material), F, Sign > 0.f ? TEXT("+") : TEXT("-"),
+		FMath::RadiansToDegrees(Theta), Half.X * 2.f, Half.Y * 2.f, Out.Ring.Num(), Out.SideTris.Num() / 3,
+		Out.StartCapTris.Num() / 3, Out.EndCapTris.Num() / 3);
 	return Out;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// Parts and collision
+// The mesh
 // ---------------------------------------------------------------------------------------------------------------------
 
-void ARMBuildableCurvedBeam::PlaceParts(AActor* Owner, USceneComponent* Parent, const FRMGameBeamMesh& Beam, const TArray<FRMFrame>& Frames,
-	TArray<TObjectPtr<USplineMeshComponent>>& Parts)
+void ARMBuildableCurvedBeam::BuildMesh(const FRMGameBeamMesh& Beam, const TArray<FRMFrame>& Frames, FRMMesh& Out)
 {
 	if (!Beam.IsValid() || Frames.Num() < 2)
 	{
-		for (USplineMeshComponent* Part : Parts)
-		{
-			if (Part)
-			{
-				Part->DestroyComponent();
-			}
-		}
-		Parts.Reset();
 		return;
 	}
-	// One piece per tile of the mesh (squeezed a little to fit the length; at most MaxPieceLength).
-	const float Length = Frames.Last().Dist;
-	const float Piece = FMath::Min(Beam.TileLength, MaxPieceLength);
-	const int32 Count = FMath::Clamp(FMath::RoundToInt(Length / Piece), 1, 256);
-	while (Parts.Num() > Count)
+	const int32 RingNum = Beam.Ring.Num();
+	const int32 First = Out.Vertices.Num();
+	for (const FRMFrame& Fr : Frames)
 	{
-		if (USplineMeshComponent* Part = Parts.Pop())
+		for (const FRMGameBeamMesh::FRingVert& E : Beam.Ring)
 		{
-			Part->DestroyComponent();
+			const FVector P = Fr.Pos + Fr.Right * E.Pos.X + Fr.Up * E.Pos.Y;
+			const FVector N = (Fr.Right * E.Normal.X + Fr.Up * E.Normal.Y).GetSafeNormal();
+			const FVector T = Fr.Right * E.Tangent.X + Fr.Up * E.Tangent.Y + Fr.Fwd * E.Tangent.Z;
+			Out.AddVertex(P, N, E.UV + E.UVPerCm * Fr.Dist, T);
 		}
 	}
-	while (Parts.Num() < Count)
-	{
-		USplineMeshComponent* Part = NewObject<USplineMeshComponent>(Owner);
-		Part->SetupAttachment(Parent);
-		Part->SetMobility(Parent ? Parent->Mobility.GetValue() : EComponentMobility::Movable);
-		Part->SetStaticMesh(Beam.Mesh);
-		for (int32 I = 0; I < Beam.Materials.Num(); ++I)
-		{
-			if (Beam.Materials[I])
-			{
-				Part->SetMaterial(I, Beam.Materials[I]);
-			}
-		}
-		Part->SetForwardAxis(static_cast<ESplineMeshAxis::Type>(Beam.ForwardAxis), false);
-		Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		Part->SetCanEverAffectNavigation(false);
-		Part->RegisterComponent();
-		Parts.Add(Part);
-	}
-
-	// Frame at a distance along the beam (between samples).
-	auto FrameAt = [&Frames](float Dist, FVector& OutPos, FVector& OutFwd, FVector& OutUp)
-	{
-		int32 I = 0;
-		while (I < Frames.Num() - 2 && Frames[I + 1].Dist < Dist)
-		{
-			++I;
-		}
-		const FRMFrame& A = Frames[I];
-		const FRMFrame& B = Frames[I + 1];
-		const float T = FMath::Clamp((Dist - A.Dist) / FMath::Max(B.Dist - A.Dist, 0.01f), 0.f, 1.f);
-		OutPos = FMath::Lerp(A.Pos, B.Pos, T);
-		OutFwd = FMath::Lerp(A.Fwd, B.Fwd, T).GetSafeNormal();
-		OutUp = SquareTo(FMath::Lerp(A.Up, B.Up, T), OutFwd, A.Up);
-	};
-
-	// The spline mesh's own frame at a slice: its up is SplineUpDir made square to the direction, turned by the roll
-	// (the roll turns it the other way round from the right hand rule about the direction), and the mesh's slice-up axis
-	// lands on it; RollOffset turns the mesh's own up onto that.
-	const float Step = Length / Count;
-	for (int32 I = 0; I < Count; ++I)
-	{
-		FVector P0, F0, U0, P1, F1, U1;
-		FrameAt(Step * I, P0, F0, U0);
-		FrameAt(Step * (I + 1), P1, F1, U1);
-		USplineMeshComponent* Part = Parts[I];
-		const FVector Base1 = SquareTo(U0, F1, U1);
-		const float Roll1 = SignedAngle(Base1, U1, F1);
-		Part->SetSplineUpDir(U0, false);
-		Part->SetStartAndEnd(P0, F0 * Step, P1, F1 * Step, false);
-		Part->SetStartRoll(Beam.RollOffset, false);
-		Part->SetEndRoll(Beam.RollOffset - Roll1, false);
-		Part->SetStartOffset(Beam.SectionOffset, false);
-		Part->SetEndOffset(Beam.SectionOffset, false);
-		Part->UpdateMesh();
-	}
-}
-
-void ARMBuildableCurvedBeam::BuildBoxes(const TArray<FRMFrame>& Frames, const FVector2D& HalfSection, FRMMesh& Out)
-{
 	for (int32 I = 0; I + 1 < Frames.Num(); ++I)
 	{
-		const FRMFrame& A = Frames[I];
-		const FRMFrame& B = Frames[I + 1];
-		const FVector Fwd = (B.Pos - A.Pos).GetSafeNormal();
-		if (Fwd.IsNearlyZero())
+		for (const FIntPoint& V : Beam.SideTris)
 		{
-			continue;
+			Out.Triangles.Add(First + (I + V.Y) * RingNum + V.X);
 		}
-		const FVector Up = SquareTo(A.Up + B.Up, Fwd, A.Up);
-		const FVector Right = FVector::CrossProduct(Up, Fwd);
-		const float Half = FVector::Dist(A.Pos, B.Pos) * 0.5f + 1.f;
-		Out.AddBox((A.Pos + B.Pos) * 0.5f, Fwd, Right, Up, FVector(Half, HalfSection.X, HalfSection.Y), 100.f);
 	}
+	auto AddCap = [&](const TArray<int32>& Tris, const FRMFrame& Fr, const FVector& N)
+	{
+		for (int32 C : Tris)
+		{
+			const FRMGameBeamMesh::FCapVert& V = Beam.CapVerts[C];
+			Out.Triangles.Add(Out.AddVertex(Fr.Pos + Fr.Right * V.Pos.X + Fr.Up * V.Pos.Y, N, V.UV, Fr.Right));
+		}
+	};
+	AddCap(Beam.StartCapTris, Frames[0], -Frames[0].Fwd);
+	AddCap(Beam.EndCapTris, Frames.Last(), Frames.Last().Fwd);
 }
 
 void ARMBuildableCurvedBeam::RebuildMesh()
 {
-	const FRMGameBeamMesh& Beam = GetGameBeamMesh(mGameBeamClass);
+	const FRMGameBeamMesh& Beam = GetGameBeamMesh(GetClass());
 	TArray<FRMFrame> Frames;
-	SampleFrames(mEnd, mControl, mEndUp, Frames);
-
-	// Collision only: invisible boxes along the curve.
+	SampleFrames(mEnd, mControl1, mControl2, mEndUp, Frames);
+	FRMMesh Mesh;
+	BuildMesh(Beam, Frames, Mesh);
 	mMesh->ClearAllMeshSections();
 	ClearFarMesh();
-	FRMMesh Boxes;
-	BuildBoxes(Frames, Beam.HalfSection, Boxes);
-	Boxes.ApplyToSection(mMesh, 0, true);
-	ApplyMaterial(0, nullptr);
-	const bool bShowBoxes = !Beam.IsValid(); // no game mesh: at least show the shape
-	mMesh->SetRenderInMainPass(bShowBoxes);
-	mMesh->SetRenderInDepthPass(bShowBoxes);
-	mMesh->SetCastShadow(bShowBoxes);
-
-	const int32 Before = mParts.Num();
-	PlaceParts(this, GetRootComponent(), Beam, Frames, mParts);
-	// The paint was applied (in BeginPlay) before new parts existed: apply it to them now.
-	if (mParts.Num() != Before && mParts.Num() > 0 && (HasActorBegunPlay() || IsActorBeginningPlay()))
-	{
-		ApplyMeshPrimitiveData(mCustomizationData);
-	}
+	Mesh.ApplyToSection(mMesh, 0, true);
+	ApplyMaterial(0, Beam.Material);
 }

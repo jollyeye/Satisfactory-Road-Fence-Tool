@@ -115,30 +115,28 @@ Hints: `SmoothMouthHint` (new), `SmoothPickHint` (text changed).
 
 ## Curved beams, and lining up with belts and pipes (issue #15)
 **Curved Painted Beam (built 2026-12-08, to test).** Asked: the game's model and material, Painted Beam first; two build
-modes, the first a two-click placement (click the base, scroll turns it; the same for the end); a quadratic Bezier
-curve; twisted if the ends are turned differently, but one twist only (windings not counted). Built:
-- `ARMBuildableCurvedBeam` (a `ARMBuildableProcedural`): actor at the base, the beam leaving along +X (straight out of
-  the base's surface), the base's up along +Z. Saved: end, control point and end up (actor space). Visible: the game
-  beam's mesh and materials on spline meshes, one per tile of the mesh (at most 2 m, squeezed to fit); invisible boxes
-  along the curve for collision. Paint through the game's swatches (swatch group and default from Build_Beam_Painted).
-- The game's mesh is read at run time from the beam class (`mGameBeamClass` = Build_Beam_Painted, set by the asset
-  script): the lightweight instance data of its class (`GetLightweightInstanceData`, else the beam's own
-  `GetActorLightweightInstanceData`); mesh axis along the beam, its up, tile length, section and centre from the
-  instance's transform and the mesh bounds; logged once ("Curved beam: ..."). If nothing is found: the gantry's H-beam
-  (SM_Beam_04).
-- Curve: control point where the two end lines come closest (each kept 0.1 to 2 times the distance out; lines that miss
-  by more than half the distance, point apart or run parallel: half the distance out of each end, which gives an arch
-  between two floors). Up carried along without turning; the end's up differs from it by the twist, taken the shortest
-  way round (at most 180 degrees either way) and spread evenly along the length.
+modes, the first a two-click placement (click the base, scroll turns it; the same for the end); the curve like a
+quadratic Bezier; twisted if the ends are turned differently, but one twist only (windings not counted).
+- First test (2026-12-08): checkerboard material; the twist works; the ends were not flat on their surfaces (floor to
+  floor should be nearly a half circle). Log: the game beam is `SM_BeamPainted_01` (1 x 1 x 4 m box, 44 vertices, along
+  its Z) with `MI_Beams_01`, which doesn't allow spline meshes ("missing bUsedWithSplineMeshes": default material).
+- Now: no spline meshes. The game beam's cross-section (its side faces with their UVs, and its end caps) is swept along
+  the curve as our own procedural mesh with the game's material `MI_Beams_01` (any material works on procedural meshes,
+  like the guard rail's game H-beam material); paint as on our other pieces. The mesh's vertices are copied into the
+  class by the asset script in the editor (`mBaked*`: the game keeps no copy at run time; skipped if the editor's mesh
+  is a placeholder); else read at run time if the mesh allows it; else a plain box the size of the mesh. How the mesh
+  lies in the game beam (axis along, up) comes from the game beam's instance data. Log line "Curved beam: ...".
+- Curve: a cubic Bezier now (a quadratic can't leave both ends square to their surfaces): handles along the two end
+  directions, sized like a circular arc's ((4/3) tan(turn/4) x radius: a third of the distance when straight, two
+  thirds for a half turn), so floor to floor is nearly a half circle and both end faces lie flat. Saved: end, two
+  control points, end up.
+- Twist: up carried along without turning; the end's up differs from it by the twist, the shortest way round (at most
+  180 degrees either way), spread evenly along the length.
 - Hologram `ARMCurvedBeamHologram`: step 0 the base on the aimed surface (up: world up on walls, the view direction on
   floors and ceilings; scroll turns it), step 1 the end (default up: the carried one, no twist; scroll turns it). Hint
   shows length and twist. 1 to 64 m (`BeamTooLong`). Cost per 4 m with the game beam's recipe.
 - Build menu: beside the game's beams (category and section copied from Desc_Beam_Painted), the game beam's icon;
-  unlocked with the Road Maker milestone.
-- New dependency: the game's AbstractInstance plugin (Build.cs and .uplugin).
-- To check in game: the game's beam material bends on spline meshes (if it shows the default grey checker material,
-  the material doesn't allow spline meshes and we need our own copy); the beam's section and roll line up with the
-  base (the log line gives the mesh axes); paint.
+  unlocked with the Road Maker milestone. New dependency: the game's AbstractInstance plugin (Build.cs and .uplugin).
 - Second build mode: not defined yet.
 
 Earlier notes:

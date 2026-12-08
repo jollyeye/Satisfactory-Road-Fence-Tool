@@ -829,6 +829,44 @@ def tool_icon(name):
         return None
 
 
+
+def bake_beam_mesh(c, mesh_path):
+    """Copies a game beam mesh's first section into the curved beam's class (the game keeps no copy of a mesh's
+    vertices at run time; the beam sweeps the mesh's cross-section along its curve). Only a real mesh: about 1 x 1 x 4 m."""
+    try:
+        mesh = unreal.load_asset(mesh_path)
+    except Exception:
+        mesh = None
+    if not mesh:
+        log("  ! curved beam: %s not found, the beam will be a plain box" % mesh_path)
+        return
+    try:
+        box = mesh.get_bounding_box()
+        size = box.max - box.min
+        log("  curved beam mesh %s: size %.0f x %.0f x %.0f" % (mesh_path, size.x, size.y, size.z))
+        res = unreal.KismetProceduralMeshLibrary.get_section_from_static_mesh(mesh, 0, 0)
+        verts, tris, normals, uvs, tangents = res[0], res[1], res[2], res[3], res[4]
+        log("  curved beam mesh: %d vertices, %d triangles" % (len(verts), len(tris) // 3))
+        if len(verts) < 8 or max(size.x, size.y, size.z) < 300:
+            log("  ! curved beam: the editor's copy of the mesh looks like a placeholder, not copied (plain box)")
+            for prop in ("m_baked_vertices", "m_baked_triangles", "m_baked_normals", "m_baked_u_vs", "m_baked_tangents"):
+                try:
+                    c.set_editor_property(prop, [])
+                except Exception:
+                    pass
+            return
+        setp(c, list(verts), "m_baked_vertices")
+        setp(c, [int(t) for t in tris], "m_baked_triangles")
+        setp(c, list(normals), "m_baked_normals")
+        setp(c, list(uvs), "m_baked_u_vs", "m_baked_uvs")
+        setp(c, [t.tangent_x for t in tangents], "m_baked_tangents")
+        for i in range(min(len(verts), 64)):
+            v, n, uv = verts[i], normals[i], uvs[i]
+            log("    v%d (%.1f, %.1f, %.1f) n (%.2f, %.2f, %.2f) uv (%.3f, %.3f)" % (i, v.x, v.y, v.z, n.x, n.y, n.z, uv.x, uv.y))
+    except Exception as e:
+        log("  ! curved beam mesh copy failed: %s" % e)
+
+
 recipes = []
 tool_recipe_classes = {}
 tool_classes = {}
@@ -885,6 +923,7 @@ for (name, parent, holo, display, desc, props, cost, icons, mats) in TOOLS:
     if name in BEAMS_MENU:
         # The game's beam it bends (mesh and materials read at run time), paintable with that beam's swatches.
         setp(c, VanillaBeam, "m_game_beam_class", "mGameBeamClass")
+        bake_beam_mesh(c, "/Game/FactoryGame/Buildable/Building/Pillars/Mesh/SM_BeamPainted_01")
         setp(c, True, "allow_coloring", "m_allow_coloring", "mAllowColoring")
         if VanillaBeam:
             sd = unreal.get_default_object(VanillaBeam)

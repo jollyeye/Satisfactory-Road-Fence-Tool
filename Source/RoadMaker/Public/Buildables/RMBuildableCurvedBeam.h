@@ -1,35 +1,47 @@
-// Curved beam (1.8.0, issue #15): the game's Painted Beam bent along a quadratic Bezier curve. It leaves its base
-// straight out of the surface it was placed on and arrives straight into the surface of its end, like the game's beam
-// leaves its base; each end has its own roll (scroll), and the beam twists evenly between them, at most half a turn
-// either way (the shortest way round: the turns the player scrolled through are not counted).
+// Curved beam (1.8.0, issue #15): the game's Painted Beam bent into a smooth curve. It leaves its base straight out of
+// the surface it was placed on and arrives straight into the surface of its end (both end faces lie flat on their
+// surfaces; floor to floor makes a half circle); each end has its own roll (scroll), and the beam twists evenly between
+// them, at most half a turn either way (the shortest way round: the turns the player scrolled through are not counted).
+// The curve is a cubic Bezier with its handles along the two end directions, sized like a circular arc's.
 // Actor space: the base at the origin, the beam leaving along +X, the base's "up" (its roll) along +Z. Saved: the end
-// point, the curve's control point and the end's up (actor space); the parts are rebuilt from them. The visible parts
-// are the game's own beam mesh and materials on spline meshes (one per tile of the mesh); an invisible procedural mesh
-// of boxes along the curve gives the collision.
+// point, the two control points and the end's up (actor space).
+// Look: the game's beam material can't be used on bent (spline) meshes, so the game beam's cross-section (its side
+// faces with their UVs, read from its mesh) is swept along the curve as a procedural mesh with the game's material.
 #pragma once
 
 #include "CoreMinimal.h"
 #include "Buildables/RMBuildableProcedural.h"
 #include "RMBuildableCurvedBeam.generated.h"
 
-class USplineMeshComponent;
 class UStaticMesh;
 
-/** The game beam's mesh and how it lies in its actor (read from the game beam's class at run time). */
+/** The game beam's look, ready to sweep along a curve (beam space: x right, y up, the beam running along +Fwd). */
 struct ROADMAKER_API FRMGameBeamMesh
 {
-	UStaticMesh* Mesh = nullptr;
-	TArray<UMaterialInterface*> Materials;
-	/** Spline mesh forward axis (0 X, 1 Y, 2 Z): the mesh axis along the beam. */
-	uint8 ForwardAxis = 0;
-	/** Mesh length along the beam (cm): one tile. */
-	float TileLength = 400.f;
-	/** Half the beam's thickness across (cm), both ways (collision, the hologram's offset). */
-	FVector2D HalfSection = FVector2D(25.f, 25.f);
-	/** Roll (radians) that turns the mesh's own up onto the beam's up; offset centring its section on the curve. */
-	float RollOffset = 0.f;
-	FVector2D SectionOffset = FVector2D::ZeroVector;
-	bool IsValid() const { return Mesh != nullptr; }
+	struct FRingVert
+	{
+		FVector2D Pos;     // across the beam: (right, up), cm
+		FVector2D Normal;  // (right, up)
+		FVector2D UV;      // at the beam's start
+		FVector2D UVPerCm; // change per cm along the beam
+		FVector Tangent;   // (right, up, along)
+	};
+	struct FCapVert
+	{
+		FVector2D Pos;
+		FVector2D UV;
+	};
+	UMaterialInterface* Material = nullptr;
+	TArray<FRingVert> Ring;
+	/** Side triangles: (ring index, 0 = this slice / 1 = the next). */
+	TArray<FIntPoint> SideTris;
+	TArray<FCapVert> CapVerts;
+	TArray<int32> StartCapTris;
+	TArray<int32> EndCapTris;
+	/** Half the beam's thickness across (cm): (right, up). */
+	FVector2D HalfSection = FVector2D(50.f, 50.f);
+	FString Source;
+	bool IsValid() const { return Ring.Num() >= 3 && SideTris.Num() >= 3; }
 };
 
 UCLASS()
@@ -42,41 +54,49 @@ public:
 
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 	virtual void RebuildMesh() override;
-	virtual void GetBlueprintPreviewParts(TArray<UStaticMeshComponent*>& Out) const override;
 
 	/** Server, before the beam finishes spawning: the shape in actor space (see the file comment). */
-	void SetShape(const FVector& End, const FVector& Control, const FVector& EndUp);
+	void SetShape(const FVector& End, const FVector& Control1, const FVector& Control2, const FVector& EndUp);
 
 	/** The game beam this one looks like (set on the class by the asset script: Build_Beam_Painted). */
 	UPROPERTY(EditDefaultsOnly, Category = "Road Maker")
 	TSubclassOf<AFGBuildable> mGameBeamClass;
 
-	/** The game beam's mesh for BeamClass (cached per class); invalid if it can't be read. */
-	static const FRMGameBeamMesh& GetGameBeamMesh(TSubclassOf<AFGBuildable> BeamClass);
+	/**
+	 * The game beam mesh's first section, copied in the editor by the asset script (the game keeps no copy of a mesh's
+	 * vertices at run time): mesh space, as the mesh has them. Empty: a plain box the size of the mesh is used.
+	 */
+	UPROPERTY(EditDefaultsOnly, Category = "Road Maker")
+	TArray<FVector> mBakedVertices;
+	UPROPERTY(EditDefaultsOnly, Category = "Road Maker")
+	TArray<int32> mBakedTriangles;
+	UPROPERTY(EditDefaultsOnly, Category = "Road Maker")
+	TArray<FVector> mBakedNormals;
+	UPROPERTY(EditDefaultsOnly, Category = "Road Maker")
+	TArray<FVector2D> mBakedUVs;
+	UPROPERTY(EditDefaultsOnly, Category = "Road Maker")
+	TArray<FVector> mBakedTangents;
+
+	/** The game beam's look for this class (cached per class). */
+	static const FRMGameBeamMesh& GetGameBeamMesh(TSubclassOf<ARMBuildableCurvedBeam> BeamClass);
+
+	/** The control points for a beam from the origin leaving along +X to End, arriving along EndDir (pointing into the
+	 *  end's surface): handles along the end directions, as long as a circular arc's (a third of the distance for a
+	 *  straight beam, two thirds for a half circle). */
+	static void ControlPoints(const FVector& End, const FVector& EndDir, FVector& OutControl1, FVector& OutControl2);
 
 	/**
-	 * Frames along the beam in actor space every Step cm or less (at least 8 pieces): position, direction, and up with
-	 * the twist spread evenly along the length. EndUp need not be square to the end direction.
+	 * Frames along the beam in actor space about every Step cm: position, direction, and up with the twist spread
+	 * evenly along the length. EndUp need not be square to the end direction (zero: no twist).
 	 */
-	static void SampleFrames(const FVector& End, const FVector& Control, const FVector& EndUp, TArray<FRMFrame>& Out, float Step = 50.f);
-
-	/**
-	 * The curve's control point for a beam from the origin leaving along +X to End, arriving along EndDir (pointing
-	 * into the end's surface): where the two straight lines come closest, kept between a tenth of and twice the
-	 * distance; lines that miss each other badly (parallel, or pointing apart) get a point at half the distance out
-	 * of each end.
-	 */
-	static FVector ControlPoint(const FVector& End, const FVector& EndDir);
+	static void SampleFrames(const FVector& End, const FVector& Control1, const FVector& Control2, const FVector& EndUp,
+		TArray<FRMFrame>& Out, float Step = 25.f);
 
 	/** The beam's length along its curve (cm). */
-	static float CurveLength(const FVector& End, const FVector& Control);
+	static float CurveLength(const FVector& End, const FVector& Control1, const FVector& Control2);
 
-	/** Places the game beam mesh on spline meshes along the curve (making or dropping parts as needed). */
-	static void PlaceParts(AActor* Owner, USceneComponent* Parent, const FRMGameBeamMesh& Beam, const TArray<FRMFrame>& Frames,
-		TArray<TObjectPtr<USplineMeshComponent>>& Parts);
-
-	/** Boxes along the curve: collision, and the hologram's shape when the game mesh is missing. */
-	static void BuildBoxes(const TArray<FRMFrame>& Frames, const FVector2D& HalfSection, FRMMesh& Out);
+	/** Sweeps the beam's cross-section along the frames. */
+	static void BuildMesh(const FRMGameBeamMesh& Beam, const TArray<FRMFrame>& Frames, FRMMesh& Out);
 
 	/** Recipe units: one per 4 m along the curve, like the game's beams. */
 	static int32 CostUnits(float Length) { return FMath::Max(1, FMath::CeilToInt(Length / CostLength)); }
@@ -85,9 +105,6 @@ public:
 	static constexpr float MaxLength = 6400.f;
 
 protected:
-	UPROPERTY(Transient)
-	TArray<TObjectPtr<USplineMeshComponent>> mParts;
-
 	UFUNCTION()
 	void OnRep_Shape() { RebuildMesh(); }
 
@@ -95,7 +112,10 @@ protected:
 	FVector mEnd = FVector(400.f, 0.f, 0.f);
 
 	UPROPERTY(SaveGame, ReplicatedUsing = OnRep_Shape)
-	FVector mControl = FVector(200.f, 0.f, 0.f);
+	FVector mControl1 = FVector(133.f, 0.f, 0.f);
+
+	UPROPERTY(SaveGame, ReplicatedUsing = OnRep_Shape)
+	FVector mControl2 = FVector(267.f, 0.f, 0.f);
 
 	UPROPERTY(SaveGame, ReplicatedUsing = OnRep_Shape)
 	FVector mEndUp = FVector::UpVector;

@@ -1,6 +1,6 @@
 // Curved beam placement (1.8.0, issue #15), two clicks: aim at a surface and click for the base (the beam leaves it
 // straight out; scroll turns the base about that line), then aim at a surface and click for the end (the beam arrives
-// straight into it; scroll turns the end). The beam is a quadratic Bezier curve between them and twists evenly from the
+// straight into it; scroll turns the end). The beam is a cubic Bezier curve between them and twists evenly from the
 // base's turn to the end's, the shortest way round. The base stays until the beam is built or the build gun is put away.
 #pragma once
 
@@ -9,7 +9,6 @@
 #include "RMCurvedBeamHologram.generated.h"
 
 class UProceduralMeshComponent;
-class USplineMeshComponent;
 
 UCLASS()
 class ROADMAKER_API ARMCurvedBeamHologram : public AFGBuildableHologram
@@ -39,13 +38,10 @@ protected:
 	/** A direction square to Normal for the "up" of an end before scrolling: world up made square to it, or (on floors
 	 *  and ceilings) the view direction. */
 	FVector DefaultUp(const FVector& Normal) const;
-	TSubclassOf<AFGBuildable> GetBeamClass() const;
+	TSubclassOf<class ARMBuildableCurvedBeam> GetBeamClass() const;
 
 	UPROPERTY(VisibleAnywhere, Category = "Road Maker")
 	UProceduralMeshComponent* mPreviewMesh;
-
-	UPROPERTY(Transient)
-	TArray<TObjectPtr<USplineMeshComponent>> mParts;
 
 	/** 0: placing the base; 1: placing the end. */
 	UPROPERTY(Replicated, CustomSerialization)
@@ -55,7 +51,9 @@ protected:
 	UPROPERTY(Replicated, CustomSerialization)
 	FVector mEnd = FVector(200.f, 0.f, 0.f);
 	UPROPERTY(Replicated, CustomSerialization)
-	FVector mControl = FVector(100.f, 0.f, 0.f);
+	FVector mControl1 = FVector(67.f, 0.f, 0.f);
+	UPROPERTY(Replicated, CustomSerialization)
+	FVector mControl2 = FVector(133.f, 0.f, 0.f);
 	UPROPERTY(Replicated, CustomSerialization)
 	FVector mEndUp = FVector::UpVector;
 
@@ -67,6 +65,7 @@ protected:
 	double mLastClickTime = 0.0;
 
 	FVector mShownEnd = FVector(-1.f);
-	FVector mShownControl = FVector(-1.f);
+	FVector mShownControl1 = FVector(-1.f);
+	FVector mShownControl2 = FVector(-1.f);
 	FVector mShownEndUp = FVector(-1.f);
 };

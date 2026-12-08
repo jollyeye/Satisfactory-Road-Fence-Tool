@@ -5,7 +5,6 @@
 #include "RoadMakerModule.h"
 #include "UI/RMScreenHint.h"
 #include "ProceduralMeshComponent.h"
-#include "Components/SplineMeshComponent.h"
 #include "Camera/PlayerCameraManager.h"
 #include "GameFramework/PlayerController.h"
 #include "Engine/World.h"
@@ -41,7 +40,8 @@ void ARMCurvedBeamHologram::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(ARMCurvedBeamHologram, mStep);
 	DOREPLIFETIME(ARMCurvedBeamHologram, mEnd);
-	DOREPLIFETIME(ARMCurvedBeamHologram, mControl);
+	DOREPLIFETIME(ARMCurvedBeamHologram, mControl1);
+	DOREPLIFETIME(ARMCurvedBeamHologram, mControl2);
 	DOREPLIFETIME(ARMCurvedBeamHologram, mEndUp);
 }
 
@@ -51,16 +51,15 @@ void ARMCurvedBeamHologram::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	Super::EndPlay(EndPlayReason);
 }
 
-TSubclassOf<AFGBuildable> ARMCurvedBeamHologram::GetBeamClass() const
+TSubclassOf<ARMBuildableCurvedBeam> ARMCurvedBeamHologram::GetBeamClass() const
 {
-	const UClass* Build = GetBuildClass();
-	const ARMBuildableCurvedBeam* CDO = Build ? Cast<ARMBuildableCurvedBeam>(Build->GetDefaultObject()) : nullptr;
-	return CDO ? CDO->mGameBeamClass : nullptr;
+	UClass* Build = GetBuildClass();
+	return Build && Build->IsChildOf(ARMBuildableCurvedBeam::StaticClass()) ? Build : nullptr;
 }
 
 int32 ARMCurvedBeamHologram::GetBaseCostMultiplier() const
 {
-	return ARMBuildableCurvedBeam::CostUnits(ARMBuildableCurvedBeam::CurveLength(mEnd, mControl));
+	return ARMBuildableCurvedBeam::CostUnits(ARMBuildableCurvedBeam::CurveLength(mEnd, mControl1, mControl2));
 }
 
 FVector ARMCurvedBeamHologram::DefaultUp(const FVector& Normal) const
@@ -99,7 +98,8 @@ void ARMCurvedBeamHologram::SetHologramLocationAndRotation(const FHitResult& hit
 		const FVector Up = DefaultUp(Normal).RotateAngleAxis(Scroll, Normal);
 		SetActorLocationAndRotation(hitResult.ImpactPoint, FRotationMatrix::MakeFromXZ(Normal, Up).Rotator());
 		mEnd = FVector(RMCurvedBeamTool::StubLength, 0.f, 0.f);
-		mControl = mEnd * 0.5f;
+		mControl1 = mEnd / 3.f;
+		mControl2 = mEnd * (2.f / 3.f);
 		mEndUp = FVector::UpVector;
 		mLength = RMCurvedBeamTool::StubLength;
 		mTwistDegrees = 0.f;
@@ -112,9 +112,9 @@ void ARMCurvedBeamHologram::SetHologramLocationAndRotation(const FHitResult& hit
 		const FTransform& T = GetActorTransform();
 		mEnd = T.InverseTransformPosition(hitResult.ImpactPoint);
 		const FVector EndDir = T.InverseTransformVectorNoScale(-Normal);
-		mControl = ARMBuildableCurvedBeam::ControlPoint(mEnd, EndDir);
+		ARMBuildableCurvedBeam::ControlPoints(mEnd, EndDir, mControl1, mControl2);
 		TArray<FRMFrame> Untwisted;
-		ARMBuildableCurvedBeam::SampleFrames(mEnd, mControl, FVector::ZeroVector, Untwisted, 100.f);
+		ARMBuildableCurvedBeam::SampleFrames(mEnd, mControl1, mControl2, FVector::ZeroVector, Untwisted, 100.f);
 		const FRMFrame& Last = Untwisted.Last();
 		mEndUp = Last.Up.RotateAngleAxis(Scroll, Last.Fwd);
 		// The twist shown: the scroll, the shortest way round (what SampleFrames builds).
@@ -183,7 +183,7 @@ void ARMCurvedBeamHologram::ConfigureActor(AFGBuildable* inBuildable) const
 	Super::ConfigureActor(inBuildable);
 	if (ARMBuildableCurvedBeam* Beam = Cast<ARMBuildableCurvedBeam>(inBuildable))
 	{
-		Beam->SetShape(mEnd, mControl, mEndUp);
+		Beam->SetShape(mEnd, mControl1, mControl2, mEndUp);
 		Beam->SetCostMultiplier(GetBaseCostMultiplier());
 	}
 }
@@ -201,29 +201,22 @@ AActor* ARMCurvedBeamHologram::Construct(TArray<AActor*>& out_children, FNetCons
 
 void ARMCurvedBeamHologram::RebuildPreview()
 {
-	if (mShownEnd.Equals(mEnd, 0.5f) && mShownControl.Equals(mControl, 0.5f) && mShownEndUp.Equals(mEndUp, 0.001f))
+	if (mShownEnd.Equals(mEnd, 0.5f) && mShownControl1.Equals(mControl1, 0.5f) && mShownControl2.Equals(mControl2, 0.5f)
+		&& mShownEndUp.Equals(mEndUp, 0.001f))
 	{
 		return;
 	}
 	mShownEnd = mEnd;
-	mShownControl = mControl;
+	mShownControl1 = mControl1;
+	mShownControl2 = mControl2;
 	mShownEndUp = mEndUp;
 	const FRMGameBeamMesh& Beam = ARMBuildableCurvedBeam::GetGameBeamMesh(GetBeamClass());
 	TArray<FRMFrame> Frames;
-	ARMBuildableCurvedBeam::SampleFrames(mEnd, mControl, mEndUp, Frames);
-	const int32 Before = mParts.Num();
-	ARMBuildableCurvedBeam::PlaceParts(this, mPreviewMesh, Beam, Frames, mParts);
-	if (mParts.Num() > Before)
-	{
-		ApplyCustomizationData(); // the chosen paint reaches the new parts
-	}
+	ARMBuildableCurvedBeam::SampleFrames(mEnd, mControl1, mControl2, mEndUp, Frames);
+	FRMMesh Mesh;
+	ARMBuildableCurvedBeam::BuildMesh(Beam, Frames, Mesh);
 	mPreviewMesh->ClearAllMeshSections();
-	if (!Beam.IsValid())
-	{
-		FRMMesh Boxes;
-		ARMBuildableCurvedBeam::BuildBoxes(Frames, Beam.HalfSection, Boxes);
-		Boxes.ApplyToSection(mPreviewMesh, 0, false);
-	}
+	Mesh.ApplyToSection(mPreviewMesh, 0, false);
 	UpdateHologramLook();
 }
 
@@ -235,32 +228,16 @@ void ARMCurvedBeamHologram::SetMaterialState(EHologramMaterialState state)
 
 void ARMCurvedBeamHologram::UpdateHologramLook()
 {
+	if (mPreviewMesh->GetNumSections() == 0)
+	{
+		return;
+	}
+	// The beam's own material (with the paint) and the game's outline, like the gantry; red when it can't be built.
 	const uint8 Stencil = GetStencilForHologramMaterialState(mPlacementMaterialState);
-	const FRMGameBeamMesh& Beam = ARMBuildableCurvedBeam::GetGameBeamMesh(GetBeamClass());
-	// The beam's own materials (the game may have put its hologram material on every mesh), with the game's
-	// valid / invalid outline on top, like the gantry.
-	for (USplineMeshComponent* Part : mParts)
+	UMaterialInterface* Material = ARMBuildableCurvedBeam::GetGameBeamMesh(GetBeamClass()).Material;
+	if (mPlacementMaterialState == EHologramMaterialState::HMS_ERROR && mInvalidPlacementMaterial)
 	{
-		if (!Part)
-		{
-			continue;
-		}
-		Part->EmptyOverrideMaterials();
-		for (int32 I = 0; I < Beam.Materials.Num(); ++I)
-		{
-			if (Beam.Materials[I])
-			{
-				Part->SetMaterial(I, Beam.Materials[I]);
-			}
-		}
-		Part->SetRenderCustomDepth(true);
-		Part->SetCustomDepthStencilValue(Stencil);
-		Part->SetCastShadow(false);
+		Material = mInvalidPlacementMaterial;
 	}
-	if (mPreviewMesh->GetNumSections() > 0)
-	{
-		UMaterialInterface* Material = (mPlacementMaterialState == EHologramMaterialState::HMS_ERROR && mInvalidPlacementMaterial)
-			? mInvalidPlacementMaterial.Get() : mValidPlacementMaterial.Get();
-		RMHologramLook::Apply(mPreviewMesh, Material, Stencil);
-	}
+	RMHologramLook::Apply(mPreviewMesh, Material ? Material : mValidPlacementMaterial.Get(), Stencil);
 }
