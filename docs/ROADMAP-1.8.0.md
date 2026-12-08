@@ -164,6 +164,10 @@ quadratic Bezier; twisted if the ends are turned differently, but one twist only
   Done: the aim's nearest point on the centre line (between samples); within 1 m of an end it sits flush with it (its
   middle 50 cm in) and never hangs over. Connectors (single, double): one snap point per face, its middle (origin =
   the connector's middle), the beam straight out of the face aimed at.
+- 2026-12-08: the beam's end on a connector goes to the connector's middle (inside it, as the game's beams), not its
+  face. On a beam support: the support's base middle (its origin, on the surface it stands on), so without the support
+  the beam sits on that surface. Beam supports snap to a curved beam's ends the same way round: base on the end's
+  centre, Z into the beam, X the beam's up (`PlaceSupportOnCurvedBeamEnd`).
 - Curve: a cubic Bezier now (a quadratic can't leave both ends square to their surfaces): handles along the two end
   directions, sized like a circular arc's ((4/3) tan(turn/4) x radius: a third of the distance when straight, two
   thirds for a half turn), so floor to floor is nearly a half circle and both end faces lie flat. Saved: end, two

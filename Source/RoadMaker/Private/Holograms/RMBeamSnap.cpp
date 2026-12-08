@@ -179,15 +179,9 @@ namespace RMBeamSnapDetail
 		const FString ClassName = Class->GetName();
 		if (ClassName.Contains(TEXT("Beam")) && ClassName.Contains(TEXT("Connector")))
 		{
-			// Beam connectors (single and double): one point per face, its middle (the connector's origin is its
-			// middle, on the beam's centre line), the beam leaving straight out of the face aimed at.
-			for (int32 A = 0; A < 3; ++A)
-			{
-				if (A != Axis)
-				{
-					P[A] = 0.f;
-				}
-			}
+			// Beam connectors (single and double): one point, the connector's middle (its origin, on the beam's centre
+			// line), the beam leaving through the face aimed at (its end inside the connector, as the game's beams).
+			P = FVector::ZeroVector;
 			FVector LocalN = FVector::ZeroVector;
 			LocalN[Axis] = N[Axis] >= 0.f ? 1.f : -1.f;
 			Out.Location = T.TransformPosition(P);
@@ -199,13 +193,13 @@ namespace RMBeamSnapDetail
 		}
 		if (ClassName.Contains(TEXT("Beam")) && ClassName.Contains(TEXT("Support")))
 		{
-			// The beam support: one point, the middle of its top (its Z is out of the face it stands on, its origin on
-			// that face; the beams go on its top). Its sides: as aimed.
+			// The beam support: one point, the middle of its base (its origin, on the face it stands on; its Z out of
+			// that face): the beam's end sits on that face, through the support. Aimed at its top.
 			if (Axis != 2 || N.Z < 0.f)
 			{
 				return false;
 			}
-			Out.Location = T.TransformPosition(FVector(0.f, 0.f, P.Z));
+			Out.Location = T.GetLocation();
 			Out.Normal = T.TransformVectorNoScale(FVector::UpVector).GetSafeNormal();
 			Out.Up = T.TransformVectorNoScale(FVector::ForwardVector).GetSafeNormal();
 			Out.bExactUp = false;

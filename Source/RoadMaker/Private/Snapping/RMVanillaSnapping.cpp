@@ -3437,6 +3437,33 @@ namespace
 		return Build && Build->GetName().Contains(TEXT("Beam")) && Build->GetName().Contains(TEXT("Connector"));
 	}
 
+	/** The game's beam support. */
+	bool IsBeamSupport(const AFGHologram* Hologram)
+	{
+		const UClass* Build = Hologram ? Hologram->GetBuildClass().Get() : nullptr;
+		return Build && Build->GetName().Contains(TEXT("Beam")) && Build->GetName().Contains(TEXT("Support"));
+	}
+
+	/**
+	 * Beam supports on a curved beam's end (1.8.0): the way a curved beam's end sits on a support, the other way round:
+	 * the support's base (origin) on the end's centre, its Z into the beam, its X the beam's up; scroll turns it.
+	 */
+	template <typename TScope, typename THologram>
+	bool PlaceSupportOnCurvedBeamEnd(TScope& Scope, THologram* Hologram, const FHitResult& Hit)
+	{
+		FWallFace End;
+		if (!FindCurvedBeamEnd(Hit, End))
+		{
+			return false;
+		}
+		const FVector Into = -End.Normal;
+		const FQuat Base = FRotationMatrix::MakeFromZX(Into, End.Up).ToQuat();
+		Hologram->SetActorLocationAndRotation(End.Location, FQuat(Into, FMath::DegreesToRadians(FRMSnapAccess::ScrollDegrees(Hologram))) * Base);
+		GAttachOnWall.Add(Hologram);
+		Scope.Cancel();
+		return true;
+	}
+
 	/** Beam connectors on a curved beam (1.8.0): on its centre line where the aim is nearest, turned with the curve. */
 	template <typename TScope, typename THologram>
 	bool PlaceConnectorOnCurvedBeam(TScope& Scope, THologram* Hologram, const FHitResult& Hit)
@@ -4464,6 +4491,10 @@ void RMVanillaSnapping::InstallHooks()
 		[](auto& Scope, AFGBuildableHologram* Hologram, const FHitResult& Hit)
 		{
 			if (IsBeamConnector(Hologram) && PlaceConnectorOnCurvedBeam(Scope, Hologram, Hit))
+			{
+				return;
+			}
+			if (IsBeamSupport(Hologram) && PlaceSupportOnCurvedBeamEnd(Scope, Hologram, Hit))
 			{
 				return;
 			}
