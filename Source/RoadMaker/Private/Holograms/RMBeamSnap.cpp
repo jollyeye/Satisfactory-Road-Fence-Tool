@@ -14,32 +14,32 @@
 #include "Engine/HitResult.h"
 #include "Engine/World.h"
 
-namespace
+namespace RMBeamSnapDetail
 {
-	constexpr float Grid = 100.f;
+	constexpr float BeamSnapGrid = 100.f;
 
 	/** The middle of the 1 m cell c is in, cells counted from Min (kept inside Min..Max). */
 	float CellCentre(float C, float Min, float Max)
 	{
-		if (Max - Min < Grid)
+		if (Max - Min < BeamSnapGrid)
 		{
 			return (Min + Max) * 0.5f;
 		}
-		const float V = (FMath::FloorToFloat((C - Min) / Grid) + 0.5f) * Grid + Min;
-		return FMath::Clamp(V, Min + Grid * 0.5f, Max - Grid * 0.5f);
+		const float V = (FMath::FloorToFloat((C - Min) / BeamSnapGrid) + 0.5f) * BeamSnapGrid + Min;
+		return FMath::Clamp(V, Min + BeamSnapGrid * 0.5f, Max - BeamSnapGrid * 0.5f);
 	}
 
 	/** The nearest whole metre counted from the middle of Min..Max (kept inside). */
 	float FromMiddle(float C, float Min, float Max)
 	{
 		const float Mid = (Min + Max) * 0.5f;
-		return FMath::Clamp(Mid + FMath::RoundToFloat((C - Mid) / Grid) * Grid, Min, Max);
+		return FMath::Clamp(Mid + FMath::RoundToFloat((C - Mid) / BeamSnapGrid) * BeamSnapGrid, Min, Max);
 	}
 
 	/** Middle of the 1 m cell counted from the origin (no known extent). */
 	float CellFromOrigin(float C)
 	{
-		return (FMath::FloorToFloat(C / Grid) + 0.5f) * Grid;
+		return (FMath::FloorToFloat(C / BeamSnapGrid) + 0.5f) * BeamSnapGrid;
 	}
 
 	/** The game building aimed at (an actor, or a lightweight foundation / wall / beam): its class and transform. */
@@ -119,10 +119,10 @@ namespace
 		const FVector Normal = Right * (SideDot >= 0.f ? 1.f : -1.f);
 		const float Along = FVector::DotProduct(Hit.Location - Near.Pos, Fwd);
 		const FVector OnLine = Near.Pos + Fwd3 * Along;
-		const float Levels = FMath::Max(1.f, FMath::RoundToFloat(Wall->GetHeight() / Grid));
-		const float Level = FMath::Clamp(FMath::RoundToFloat((Hit.Location.Z - OnLine.Z) / Grid), 0.f, Levels);
+		const float Levels = FMath::Max(1.f, FMath::RoundToFloat(Wall->GetHeight() / BeamSnapGrid));
+		const float Level = FMath::Clamp(FMath::RoundToFloat((Hit.Location.Z - OnLine.Z) / BeamSnapGrid), 0.f, Levels);
 		Out.Location = OnLine + Normal * 25.f; // walls are 0.5 m thick
-		Out.Location.Z = OnLine.Z + Grid * Level;
+		Out.Location.Z = OnLine.Z + BeamSnapGrid * Level;
 		Out.Normal = Normal;
 		Out.Up = FVector::UpVector;
 		Out.What = TEXT("fence wall");
@@ -157,8 +157,8 @@ namespace
 				continue;
 			}
 			BestScore = Score;
-			const float Room = FMath::Max(0.f, End.Width * 0.5f - Grid * 0.5f);
-			const float Step = FMath::Clamp(FMath::RoundToFloat(Across / Grid) * Grid, -Room, Room);
+			const float Room = FMath::Max(0.f, End.Width * 0.5f - BeamSnapGrid * 0.5f);
+			const float Step = FMath::Clamp(FMath::RoundToFloat(Across / BeamSnapGrid) * BeamSnapGrid, -Room, Room);
 			Out.Location = End.Location + Right * Step - FVector(0.f, 0.f, Height * 0.5f);
 			Out.Normal = Dir;
 			Out.Up = FVector::UpVector;
@@ -247,6 +247,8 @@ namespace
 		return true;
 	}
 }
+
+using namespace RMBeamSnapDetail;
 
 FVector RMBeamSnap::NearestQuarter(const FVector& Up, const FVector& Normal, const FVector& Want)
 {
