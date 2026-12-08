@@ -5,6 +5,10 @@
 #include "ProceduralMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Net/UnrealNetwork.h"
+#include "StaticMeshResources.h"
+#include "RenderingThread.h"
+#include "RHICommandList.h"
+#include "Misc/App.h"
 
 ARMBuildableCurvedBeam::ARMBuildableCurvedBeam(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer)
@@ -181,6 +185,135 @@ namespace
 	}
 }
 
+namespace
+{
+	/**
+	 * The mesh's first section read back from the graphics card: the game keeps no CPU copy of its meshes' vertices
+	 * (and the editor's copy of the game's beam is a placeholder). Once per mesh, on the render thread, waited for.
+	 * Nothing on a dedicated server (no graphics): the shape there is only collision, a box does.
+	 */
+	bool ReadMeshFromGPU(UStaticMesh* Mesh, FRMBeamRawMesh& Out)
+	{
+		if (!FApp::CanEverRender() || !Mesh || !Mesh->GetRenderData() || Mesh->GetRenderData()->LODResources.Num() == 0)
+		{
+			return false;
+		}
+		FStaticMeshRenderData* RenderData = Mesh->GetRenderData();
+		const int32 LODIndex = FMath::Clamp<int32>(RenderData->CurrentFirstLODIdx, 0, RenderData->LODResources.Num() - 1);
+		FStaticMeshLODResources* LOD = &RenderData->LODResources[LODIndex];
+		if (LOD->Sections.Num() == 0)
+		{
+			return false;
+		}
+		bool bOk = false;
+		ENQUEUE_RENDER_COMMAND(RMReadBeamMesh)([LOD, &Out, &bOk](FRHICommandListImmediate& RHICmdList)
+		{
+			FPositionVertexBuffer& Positions = LOD->VertexBuffers.PositionVertexBuffer;
+			FStaticMeshVertexBuffer& Attributes = LOD->VertexBuffers.StaticMeshVertexBuffer;
+			const uint32 NV = Positions.GetNumVertices();
+			FRHIBuffer* PosRHI = Positions.VertexBufferRHI.GetReference();
+			FRHIBuffer* TanRHI = Attributes.TangentsVertexBuffer.VertexBufferRHI.GetReference();
+			FRHIBuffer* UVRHI = Attributes.TexCoordVertexBuffer.VertexBufferRHI.GetReference();
+			FRHIBuffer* IdxRHI = LOD->IndexBuffer.IndexBufferRHI.GetReference();
+			if (NV == 0 || !PosRHI || !TanRHI || !UVRHI || !IdxRHI || Attributes.GetNumVertices() != NV)
+			{
+				return;
+			}
+			const bool bHighTangents = Attributes.GetUseHighPrecisionTangentBasis();
+			const bool bFullUVs = Attributes.GetUseFullPrecisionUVs();
+			const uint32 NumUV = Attributes.GetNumTexCoords();
+			const uint32 TanStride = bHighTangents ? 16 : 8;
+			const uint32 UVSize = bFullUVs ? 8 : 4;
+			const bool b32 = LOD->IndexBuffer.Is32Bit();
+			const uint32 NI = static_cast<uint32>(FMath::Max(LOD->IndexBuffer.GetNumIndices(), 0));
+			if (NumUV == 0 || PosRHI->GetSize() < NV * 12 || TanRHI->GetSize() < NV * TanStride
+				|| UVRHI->GetSize() < NV * NumUV * UVSize || IdxRHI->GetSize() < NI * (b32 ? 4u : 2u))
+			{
+				return;
+			}
+			TArray<uint8> Pos, Tan, UV, Idx;
+			auto Read = [&RHICmdList](FRHIBuffer* Buffer, uint32 Size, TArray<uint8>& To)
+			{
+				To.SetNumUninitialized(Size);
+				void* Data = RHICmdList.LockBuffer(Buffer, 0, Size, RLM_ReadOnly);
+				if (Data)
+				{
+					FMemory::Memcpy(To.GetData(), Data, Size);
+				}
+				RHICmdList.UnlockBuffer(Buffer);
+				return Data != nullptr;
+			};
+			if (!Read(PosRHI, NV * 12, Pos) || !Read(TanRHI, NV * TanStride, Tan) || !Read(UVRHI, NV * NumUV * UVSize, UV)
+				|| !Read(IdxRHI, NI * (b32 ? 4 : 2), Idx))
+			{
+				return;
+			}
+			for (uint32 V = 0; V < NV; ++V)
+			{
+				const FVector3f* P = reinterpret_cast<const FVector3f*>(Pos.GetData() + V * 12);
+				Out.Verts.Add(FVector(*P));
+				FVector3f TX, TZ;
+				if (bHighTangents)
+				{
+					const FPackedRGBA16N* T = reinterpret_cast<const FPackedRGBA16N*>(Tan.GetData() + V * 16);
+					TX = T[0].ToFVector3f();
+					TZ = T[1].ToFVector3f();
+				}
+				else
+				{
+					const FPackedNormal* T = reinterpret_cast<const FPackedNormal*>(Tan.GetData() + V * 8);
+					TX = T[0].ToFVector3f();
+					TZ = T[1].ToFVector3f();
+				}
+				Out.Tangents.Add(FVector(TX));
+				Out.Normals.Add(FVector(TZ));
+				// UVs are interleaved per vertex: NumUV channels; channel 0 first.
+				const uint8* U = UV.GetData() + V * NumUV * UVSize;
+				if (bFullUVs)
+				{
+					Out.UVs.Add(FVector2D(*reinterpret_cast<const FVector2f*>(U)));
+				}
+				else
+				{
+					const FVector2DHalf* H = reinterpret_cast<const FVector2DHalf*>(U);
+					Out.UVs.Add(FVector2D(H->X.GetFloat(), H->Y.GetFloat()));
+				}
+			}
+			const FStaticMeshSection& Section = LOD->Sections[0];
+			for (uint32 I = Section.FirstIndex; I < Section.FirstIndex + Section.NumTriangles * 3 && I < NI; ++I)
+			{
+				const uint32 Index = b32 ? reinterpret_cast<const uint32*>(Idx.GetData())[I] : reinterpret_cast<const uint16*>(Idx.GetData())[I];
+				Out.Tris.Add(static_cast<int32>(Index));
+			}
+			bOk = Out.Tris.Num() >= 3;
+		});
+		FlushRenderingCommands();
+		if (bOk)
+		{
+			// The whole mesh in the log, so it can be copied into the mod if reading back ever fails.
+			UE_LOG(LogRoadMaker, Log, TEXT("Curved beam: %s LOD %d read back: %d vertices, %d triangles"), *Mesh->GetPathName(), LODIndex, Out.Verts.Num(), Out.Tris.Num() / 3);
+			for (int32 V = 0; V < Out.Verts.Num(); ++V)
+			{
+				UE_LOG(LogRoadMaker, Log, TEXT("  v%d P(%.2f, %.2f, %.2f) N(%.3f, %.3f, %.3f) T(%.3f, %.3f, %.3f) UV(%.4f, %.4f)"), V,
+					Out.Verts[V].X, Out.Verts[V].Y, Out.Verts[V].Z, Out.Normals[V].X, Out.Normals[V].Y, Out.Normals[V].Z,
+					Out.Tangents[V].X, Out.Tangents[V].Y, Out.Tangents[V].Z, Out.UVs[V].X, Out.UVs[V].Y);
+			}
+			FString Tris;
+			for (int32 T : Out.Tris)
+			{
+				Tris += FString::Printf(TEXT("%d,"), T);
+			}
+			UE_LOG(LogRoadMaker, Log, TEXT("  tris %s"), *Tris);
+		}
+		else
+		{
+			UE_LOG(LogRoadMaker, Warning, TEXT("Curved beam: %s could not be read back from the graphics card"), *Mesh->GetPathName());
+			Out = FRMBeamRawMesh();
+		}
+		return bOk;
+	}
+}
+
 const FRMGameBeamMesh& ARMBuildableCurvedBeam::GetGameBeamMesh(TSubclassOf<ARMBuildableCurvedBeam> BeamClass)
 {
 	static TMap<UClass*, FRMGameBeamMesh> Cache;
@@ -275,6 +408,10 @@ const FRMGameBeamMesh& ARMBuildableCurvedBeam::GetGameBeamMesh(TSubclassOf<ARMBu
 			Raw.Tangents.Add(T.TangentX);
 		}
 		Out.Source = TEXT("read from the mesh");
+	}
+	else if (ReadMeshFromGPU(Mesh, Raw))
+	{
+		Out.Source = TEXT("read back from the graphics card");
 	}
 
 	// Ring (side faces) and caps from the raw mesh. Every side vertex must be at one end or the other.

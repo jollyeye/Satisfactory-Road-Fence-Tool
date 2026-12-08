@@ -126,6 +126,11 @@ quadratic Bezier; twisted if the ends are turned differently, but one twist only
   class by the asset script in the editor (`mBaked*`: the game keeps no copy at run time; skipped if the editor's mesh
   is a placeholder); else read at run time if the mesh allows it; else a plain box the size of the mesh. How the mesh
   lies in the game beam (axis along, up) comes from the game beam's instance data. Log line "Curved beam: ...".
+- Second test (2026-12-08): a square box with the wrong texture layout: the editor's copy of the game mesh is a
+  placeholder (256 cm cube), so nothing was copied, and the game keeps no CPU copy, so the plain box was used. Now the
+  game mesh's first section is read back from the graphics card once (vertex, tangent, UV and index buffers; LOD in
+  memory; not on a dedicated server, where only collision matters) and the whole mesh is written to the log, so it can
+  be copied into the mod if reading back fails anywhere. Length limit raised to 300 m.
 - Curve: a cubic Bezier now (a quadratic can't leave both ends square to their surfaces): handles along the two end
   directions, sized like a circular arc's ((4/3) tan(turn/4) x radius: a third of the distance when straight, two
   thirds for a half turn), so floor to floor is nearly a half circle and both end faces lie flat. Saved: end, two

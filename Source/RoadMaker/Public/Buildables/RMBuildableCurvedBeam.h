@@ -102,7 +102,7 @@ public:
 	static int32 CostUnits(float Length) { return FMath::Max(1, FMath::CeilToInt(Length / CostLength)); }
 	static constexpr float CostLength = 400.f;
 	static constexpr float MinLength = 100.f;
-	static constexpr float MaxLength = 6400.f;
+	static constexpr float MaxLength = 30000.f;
 
 protected:
 	UFUNCTION()

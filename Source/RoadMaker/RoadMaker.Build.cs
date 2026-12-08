@@ -13,6 +13,8 @@ public class RoadMaker : ModuleRules
 			"Core",
 			"CoreUObject",
 			"Engine",
+			"RenderCore",
+			"RHI", // reading the game beam mesh back from the graphics card (curved beam)
 			"InputCore",
 			"PhysicsCore",
 			"NetCore",
