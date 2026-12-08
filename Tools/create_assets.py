@@ -536,7 +536,8 @@ for old in ("Unlocks/Recipe_LanePaint", "Buildables/Desc_LanePaint", "Buildables
             "Customization/RoadLines_MarkNumberMedium", "Customization/Recipe_RoadLines_MarkNumberMedium",
             "Unlocks/Recipe_LaneArrowMedium", "Buildables/Desc_LaneArrowMedium", "Buildables/Build_LaneArrowMedium",
             "Unlocks/Recipe_LaneNumberMedium", "Buildables/Desc_LaneNumberMedium", "Buildables/Build_LaneNumberMedium",
-            "Buildables/SC_LaneMarkings"):
+            "Buildables/SC_LaneMarkings",
+            "Holograms/BM_BeamTwoClicks"):  # 1.8.0 dev: duplicated the curved beam's Default build mode
     path = ROOT + "/" + old
     try:
         if unreal.load_asset(path + "." + old.split("/")[-1]):
