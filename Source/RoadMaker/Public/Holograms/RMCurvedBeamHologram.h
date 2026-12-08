@@ -21,6 +21,11 @@ public:
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
 	virtual bool TrySnapToActor(const FHitResult& hitResult) override { return false; }
+	virtual bool IsValidHitResult(const FHitResult& hitResult) const override;
+	virtual void SetHologramNudgeLocation() override;
+	virtual ENudgeFailReason NudgeHologram(const FVector& NudgeInput, const FHitResult& HitResult) override;
+	virtual void OnHologramLockStateChanged() override;
+	virtual void Scroll(int32 delta) override;
 	virtual void SetHologramLocationAndRotation(const FHitResult& hitResult) override;
 	virtual bool DoMultiStepPlacement(bool isInputFromARelease) override;
 	virtual void CheckValidPlacement() override;
@@ -32,6 +37,8 @@ public:
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 protected:
+	/** Places the base (step 0) or the end (step 1) from the last aim, the scroll and the nudge. */
+	void Place();
 	void RebuildPreview();
 	void UpdateHologramLook();
 	void UpdateHint();
@@ -61,6 +68,13 @@ protected:
 	bool mHasEnd = false;
 	float mLength = 0.f;
 	float mTwistDegrees = 0.f;
+	/** The last aim (snapped): point, normal, the snap's up (zero: none) and whether it is exact. */
+	FVector mAimPoint = FVector::ZeroVector;
+	FVector mAimNormal = FVector::UpVector;
+	FVector mAimUp = FVector::ZeroVector;
+	bool mAimExactUp = false;
+	/** Nudge while locked (H): X along the end's up, Y to its right, Z out of the surface (cm). */
+	FVector mNudge = FVector::ZeroVector;
 	/** The end is on a snap point (what: for the hint). */
 	bool mSnapped = false;
 	FString mSnapWhat;

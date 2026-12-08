@@ -12,6 +12,7 @@
 #include "HAL/PlatformTime.h"
 #include "Math/RotationMatrix.h"
 #include "Net/UnrealNetwork.h"
+#include "Equipment/FGBuildGunBuild.h"
 
 namespace RMCurvedBeamTool
 {
@@ -32,8 +33,8 @@ ARMCurvedBeamHologram::ARMCurvedBeamHologram()
 	}
 	mPreviewMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	mPreviewMesh->SetCastShadow(false);
-	mCanLockHologram = false;
-	mCanNudgeHologram = false;
+	mCanLockHologram = true; // H locks the end where it is; the nudge keys then move it (NudgeHologram)
+	mCanNudgeHologram = true;
 }
 
 void ARMCurvedBeamHologram::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -82,8 +83,19 @@ FVector ARMCurvedBeamHologram::DefaultUp(const FVector& Normal) const
 	return Flat.SizeSquared() > 1e-4f ? Flat.GetSafeNormal() : FVector::ForwardVector;
 }
 
+bool ARMCurvedBeamHologram::IsValidHitResult(const FHitResult& hitResult) const
+{
+	// Any surface: the game's own rule refuses some (walls), which hid the beam.
+	return hitResult.bBlockingHit;
+}
+
 void ARMCurvedBeamHologram::SetHologramLocationAndRotation(const FHitResult& hitResult)
 {
+	if (IsHologramLocked())
+	{
+		Place(); // locked (H): stays where it is, only the nudge and the scroll move it
+		return;
+	}
 	if (!hitResult.bBlockingHit)
 	{
 		mHasEnd = false;
@@ -94,26 +106,41 @@ void ARMCurvedBeamHologram::SetHologramLocationAndRotation(const FHitResult& hit
 	// Where the end goes: a snap point (beam ends, grids on foundations and walls, road ends...), else as aimed.
 	FRMBeamSnap Snap;
 	mSnapped = RMBeamSnap::Find(GetWorld(), hitResult, Snap);
-	const FVector Point = mSnapped ? Snap.Location : FVector(hitResult.ImpactPoint);
-	const FVector Normal = mSnapped ? Snap.Normal.GetSafeNormal() : hitResult.ImpactNormal.GetSafeNormal();
-	mSnapWhat = mSnapped ? Snap.What : FString();
+	mAimPoint = mSnapped ? Snap.Location : FVector(hitResult.ImpactPoint);
+	mAimNormal = mSnapped ? Snap.Normal.GetSafeNormal() : hitResult.ImpactNormal.GetSafeNormal();
+	mAimUp = mSnapped ? Snap.Up : FVector::ZeroVector;
+	mAimExactUp = mSnapped && Snap.bExactUp;
+	mNudge = FVector::ZeroVector;
+	Place();
+}
+
+void ARMCurvedBeamHologram::Place()
+{
+	const FVector Normal = mAimNormal;
 	const float Scroll = static_cast<float>(GetScrollRotateValue() - mScrollAtStepStart);
 	// The up an end has before scrolling: another beam's own (continuing it), the grid's axis nearest Want, or Want.
 	auto BaseUp = [&](const FVector& Want)
 	{
 		const FVector W = (Want - Normal * FVector::DotProduct(Want, Normal)).GetSafeNormal();
-		if (!mSnapped || Snap.Up.IsNearlyZero())
+		if (mAimUp.IsNearlyZero())
 		{
 			return W.IsNearlyZero() ? DefaultUp(Normal) : W;
 		}
-		const FVector U = (Snap.Up - Normal * FVector::DotProduct(Snap.Up, Normal)).GetSafeNormal();
-		return Snap.bExactUp || W.IsNearlyZero() ? U : RMBeamSnap::NearestQuarter(U, Normal, W);
+		const FVector U = (mAimUp - Normal * FVector::DotProduct(mAimUp, Normal)).GetSafeNormal();
+		return mAimExactUp || W.IsNearlyZero() ? U : RMBeamSnap::NearestQuarter(U, Normal, W);
+	};
+	// The nudge (locked with H): along the surface by the end's own turn (X along its up, Y to its right), Z out of the
+	// surface (up) or into it (down).
+	auto Nudged = [&](const FVector& Up)
+	{
+		const FVector Right = FVector::CrossProduct(Up, Normal).GetSafeNormal();
+		return mAimPoint + Up * mNudge.X + Right * mNudge.Y + Normal * mNudge.Z;
 	};
 	if (mStep == 0)
 	{
 		// The base: on the surface, the beam leaving straight out of it; scroll turns it about that line.
 		const FVector Up = BaseUp(DefaultUp(Normal)).RotateAngleAxis(Scroll, Normal);
-		SetActorLocationAndRotation(Point, FRotationMatrix::MakeFromXZ(Normal, Up).Rotator());
+		SetActorLocationAndRotation(Nudged(Up), FRotationMatrix::MakeFromXZ(Normal, Up).Rotator());
 		mEnd = FVector(RMCurvedBeamTool::StubLength, 0.f, 0.f);
 		mControl1 = mEnd / 3.f;
 		mControl2 = mEnd * (2.f / 3.f);
@@ -126,16 +153,20 @@ void ARMCurvedBeamHologram::SetHologramLocationAndRotation(const FHitResult& hit
 	{
 		// The end: arriving straight into the surface. Its up before scrolling: the base's up carried along the curve
 		// (no twist), or on a snap point the grid's axis nearest that (another beam's end: its own); scroll turns it,
-		// and the beam twists the shortest way round to it.
+		// and the beam twists the shortest way round to it. The carried up is taken at the aimed point (the nudge only
+		// moves the end along its own axes).
 		const FTransform& T = GetActorTransform();
-		mEnd = T.InverseTransformPosition(Point);
 		const FVector EndDir = T.InverseTransformVectorNoScale(-Normal);
-		ARMBuildableCurvedBeam::ControlPoints(mEnd, EndDir, mControl1, mControl2);
+		FVector C1, C2;
+		const FVector AimLocal = T.InverseTransformPosition(mAimPoint);
+		ARMBuildableCurvedBeam::ControlPoints(AimLocal, EndDir, C1, C2);
 		TArray<FRMFrame> Untwisted;
+		ARMBuildableCurvedBeam::SampleFrames(AimLocal, C1, C2, FVector::ZeroVector, Untwisted, 100.f);
+		const FVector UpWorld = BaseUp(T.TransformVectorNoScale(Untwisted.Last().Up)).RotateAngleAxis(Scroll, Normal);
+		mEnd = T.InverseTransformPosition(Nudged(UpWorld));
+		ARMBuildableCurvedBeam::ControlPoints(mEnd, EndDir, mControl1, mControl2);
 		ARMBuildableCurvedBeam::SampleFrames(mEnd, mControl1, mControl2, FVector::ZeroVector, Untwisted, 100.f);
 		const FRMFrame& Last = Untwisted.Last();
-		const FVector CarriedWorld = T.TransformVectorNoScale(Last.Up);
-		const FVector UpWorld = BaseUp(CarriedWorld).RotateAngleAxis(Scroll, Normal);
 		mEndUp = T.InverseTransformVectorNoScale(UpWorld);
 		// The twist shown: from the carried up to the end's, the shortest way round (what SampleFrames builds).
 		const FVector WantUp = (mEndUp - Last.Fwd * FVector::DotProduct(mEndUp, Last.Fwd)).GetSafeNormal();
@@ -146,6 +177,47 @@ void ARMCurvedBeamHologram::SetHologramLocationAndRotation(const FHitResult& hit
 	}
 	RebuildPreview();
 	UpdateHint();
+}
+
+void ARMCurvedBeamHologram::SetHologramNudgeLocation()
+{
+	// Our own nudge (Place): the game's would move the whole beam in world space.
+	if (IsHologramLocked())
+	{
+		Place();
+	}
+}
+
+ENudgeFailReason ARMCurvedBeamHologram::NudgeHologram(const FVector& NudgeInput, const FHitResult& HitResult)
+{
+	if (!IsHologramLocked())
+	{
+		return ENudgeFailReason::NFR_Disallowed;
+	}
+	const FVector Step(FMath::Sign(NudgeInput.X), FMath::Sign(NudgeInput.Y), FMath::Sign(NudgeInput.Z));
+	if (Step.IsNearlyZero())
+	{
+		return ENudgeFailReason::NFR_Disallowed;
+	}
+	mNudge += Step * GetNudgeDistance();
+	Place();
+	return ENudgeFailReason::NFR_Success;
+}
+
+void ARMCurvedBeamHologram::OnHologramLockStateChanged()
+{
+	Super::OnHologramLockStateChanged();
+	mNudge = FVector::ZeroVector;
+	Place();
+}
+
+void ARMCurvedBeamHologram::Scroll(int32 delta)
+{
+	Super::Scroll(delta);
+	if (IsHologramLocked())
+	{
+		Place(); // the aim doesn't move it while locked: turn it here
+	}
 }
 
 bool ARMCurvedBeamHologram::DoMultiStepPlacement(bool isInputFromARelease)
@@ -163,6 +235,12 @@ bool ARMCurvedBeamHologram::DoMultiStepPlacement(bool isInputFromARelease)
 		{
 			mStep = 1;
 			mScrollAtStepStart = GetScrollRotateValue();
+			// The base is set (with its nudge): unlock so the end follows the aim again.
+			if (IsHologramLocked())
+			{
+				LockHologramPosition(false);
+			}
+			mNudge = FVector::ZeroVector;
 		}
 		return false;
 	}
@@ -220,6 +298,11 @@ AActor* ARMCurvedBeamHologram::Construct(TArray<AActor*>& out_children, FNetCons
 	if (Built)
 	{
 		mStep = 0; // the next beam starts over
+		mNudge = FVector::ZeroVector;
+		if (IsHologramLocked())
+		{
+			LockHologramPosition(false);
+		}
 		mScrollAtStepStart = GetScrollRotateValue();
 	}
 	return Built;

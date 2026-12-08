@@ -18,22 +18,17 @@ namespace RMBeamSnapDetail
 {
 	constexpr float BeamSnapGrid = 100.f;
 
-	/** The middle of the 1 m cell c is in, cells counted from Min (kept inside Min..Max). */
-	float CellCentre(float C, float Min, float Max)
-	{
-		if (Max - Min < BeamSnapGrid)
-		{
-			return (Min + Max) * 0.5f;
-		}
-		const float V = (FMath::FloorToFloat((C - Min) / BeamSnapGrid) + 0.5f) * BeamSnapGrid + Min;
-		return FMath::Clamp(V, Min + BeamSnapGrid * 0.5f, Max - BeamSnapGrid * 0.5f);
-	}
-
 	/** The nearest whole metre counted from the middle of Min..Max (kept inside). */
 	float FromMiddle(float C, float Min, float Max)
 	{
 		const float Mid = (Min + Max) * 0.5f;
 		return FMath::Clamp(Mid + FMath::RoundToFloat((C - Mid) / BeamSnapGrid) * BeamSnapGrid, Min, Max);
+	}
+
+	/** The nearest whole metre counted from Min (the grid's corners; kept inside Min..Max). */
+	float FromEdge(float C, float Min, float Max)
+	{
+		return FMath::Clamp(Min + FMath::RoundToFloat((C - Min) / BeamSnapGrid) * BeamSnapGrid, Min, Max);
 	}
 
 	/** Middle of the 1 m cell counted from the origin (no known extent). */
@@ -190,7 +185,7 @@ namespace RMBeamSnapDetail
 			{
 				if (A != Axis)
 				{
-					P[A] = CellCentre(P[A], -Half[A], Half[A]);
+					P[A] = FromEdge(P[A], -Half[A], Half[A]); // on the grid's corners, from the foundation's corner
 				}
 			}
 			Out.What = TEXT("foundation");

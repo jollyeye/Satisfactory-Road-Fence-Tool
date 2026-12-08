@@ -1,6 +1,6 @@
 // Snap points for the ends of the curved beam (1.8.0): where an end goes on the surface aimed at.
 //  - Ends of beams (curved and the game's): on the end face's centre, continuing the beam (its up kept).
-//  - The game's foundations: a 1 m grid on every face (cell centres, from the foundation's edges).
+//  - The game's foundations: a 1 m grid on every face, on its corners (whole metres from the foundation's corner).
 //  - The game's walls: a 1 m grid on every face, counted from the middle of the wall.
 //  - The game's beams' sides: every metre along (cell centres), on the middle of the face.
 //  - Road ends and intersection mouths: across the end face every 1 m from the centre, half way down the slab.

@@ -146,6 +146,12 @@ quadratic Bezier; twisted if the ends are turned differently, but one twist only
   as aimed. Foundations, walls and beams are lightweight (no actor): found through the instance manager
   (`ResolveHit`) and `AFGLightweightBuildableSubsystem::ResolveLightweightInstance`. On a grid the end's up is the grid
   axis nearest the view (base) or the carried up (end); scroll turns from there. Hint " (on a snap point)".
+- 2026-12-08 test of the snap points: the foundation grid was on cell centres, asked for the grid's corners (whole
+  metres from the foundation's corner): changed. On the game's walls the beam vanished: the game's own hit check
+  refuses some surfaces (walls) and hides the hologram; `IsValidHitResult` now takes any surface. Nudge added: H locks
+  the base (or the end), the nudge keys move it along the surface by its own turn (forward along its up, sideways to its
+  right), up / down move it out of or into the surface; scroll still turns it while locked. Clicking the base unlocks
+  so the end follows the aim again (H again to nudge the end).
 - Curve: a cubic Bezier now (a quadratic can't leave both ends square to their surfaces): handles along the two end
   directions, sized like a circular arc's ((4/3) tan(turn/4) x radius: a third of the distance when straight, two
   thirds for a half turn), so floor to floor is nearly a half circle and both end faces lie flat. Saved: end, two
