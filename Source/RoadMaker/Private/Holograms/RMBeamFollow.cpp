@@ -8,7 +8,6 @@
 namespace RMBeamFollowDetail
 {
 	constexpr float PointStep = 100.f;   // course points 1 m apart
-	constexpr float SpanJump = 100.f;    // an arch's line jumping this much in 1 m: a pillar face (bridge spans)
 
 	/** Keeps at most MaxCount points of [First, Last], centred on Aim. */
 	void Window(int32& First, int32& Last, int32 Aim, int32 MaxCount)
@@ -58,29 +57,76 @@ namespace RMBeamFollowDetail
 		const TArray<FVector2D>& Samples = SideBit == 0 ? Road->GetSlopeLeft() : Road->GetSlopeRight();
 
 		int32 First = 0, Last = Frames.Num() - 1;
-		if (bArch && Samples.Num() > 0 && Below > Road->GetRoadHeight() + 50.f && FMath::Abs(Lateral) > Half - 200.f)
+		if (bArch && Below > Road->GetRoadHeight() + 50.f && FMath::Abs(Lateral) > Half - 200.f)
 		{
-			// Under the arch on this side: the beam's centre on the arch's line at the edge (its drop below the edge). A bridge: the span aimed at only (the line jumps at the pillars' faces).
-			TArray<float> Drops;
-			for (const FRMFrame& F : Frames)
+			// Under the arch on this side: the beam's centre on the arch's line at the edge, worked out exactly from the
+			// arch's own formula (a smooth curve through the 1 m samples rounds off the corners at the pillars and stops
+			// short of them). A bridge: the span aimed at, between the pillars. In the samples (about 1 m apart) a pillar
+			// is a flat stretch (as deep as the springing): an arch ends where its line, going down steeply, turns flat,
+			// and the next begins where the flat turns steeply up again.
+			const float Total = Road->GetLength();
+			const float Crown = FMath::Max(Road->GetRoadHeight(), 10.f) + ARMBuildableRoad::ArchCrownBelow;
+			auto Slope = [&](int32 J) // drop per cm between samples J and J + 1
 			{
-				Drops.Add(ARMBuildableRoad::SlopeDropAt(Samples, F.Dist));
+				return (Samples[J + 1].Y - Samples[J].Y) / FMath::Max(Samples[J + 1].X - Samples[J].X, 0.5f);
+			};
+			auto IsFlat = [&](int32 J) { return FMath::Abs(Samples[J + 1].Y - Samples[J].Y) < 0.5f; };
+			TArray<FVector2D> Spans; // (from, to)
+			float SpanStart = 0.f;
+			bool bInArch = !(Samples.Num() > 1 && IsFlat(0)); // a half pillar at the start: starts flat
+			for (int32 J = 1; J + 1 < Samples.Num(); ++J)
+			{
+				if (bInArch && Slope(J - 1) > 0.3f && IsFlat(J))
+				{
+					Spans.Add(FVector2D(SpanStart, Samples[J].X)); // down into a pillar
+					bInArch = false;
+				}
+				else if (!bInArch && IsFlat(J - 1) && Slope(J) < -0.3f)
+				{
+					SpanStart = Samples[J].X; // up out of a pillar
+					bInArch = true;
+				}
 			}
-			First = K;
-			while (First > 0 && FMath::Abs(Drops[First] - Drops[First - 1]) < SpanJump)
+			if (bInArch)
 			{
-				--First;
+				Spans.Add(FVector2D(SpanStart, Total));
 			}
-			Last = K;
-			while (Last < Frames.Num() - 1 && FMath::Abs(Drops[Last + 1] - Drops[Last]) < SpanJump)
+			if (Spans.Num() == 0)
 			{
-				++Last;
+				Spans.Add(FVector2D(0.f, Total));
 			}
-			Window(First, Last, K, MaxCount);
-			for (int32 I = First; I <= Last; ++I)
+			// The span the aim is in (or the nearest).
+			const float AimDist = Near.Dist;
+			FVector2D Span(0.f, Total);
+			float BestGap = TNumericLimits<float>::Max();
+			for (const FVector2D& S : Spans)
 			{
-				const FRMFrame& F = Frames[I];
-				Out.Points.Add(F.Pos + F.Right * (Half * Side) - FVector::UpVector * Drops[I]);
+				const float Gap = AimDist < S.X ? S.X - AimDist : (AimDist > S.Y ? AimDist - S.Y : 0.f);
+				if (Gap < BestGap && S.Y - S.X > 100.f)
+				{
+					BestGap = Gap;
+					Span = S;
+				}
+			}
+			const FVector2D ArchSpan = Span; // the whole arch (the formula), before the length limit
+			// Kept within the beam's longest length, centred on the aim.
+			const float MaxLen = (MaxCount - 1) * PointStep;
+			if (Span.Y - Span.X > MaxLen)
+			{
+				const float From = FMath::Clamp(AimDist - MaxLen * 0.5f, Span.X, Span.Y - MaxLen);
+				Span = FVector2D(From, From + MaxLen);
+			}
+			const int32 Pieces = FMath::Max(1, FMath::CeilToInt((Span.Y - Span.X) / PointStep));
+			for (int32 I = 0; I <= Pieces; ++I)
+			{
+				const float D = FMath::Lerp(Span.X, Span.Y, static_cast<float>(I) / Pieces);
+				FRMFrame F;
+				if (!Road->GetFrameAt(D, F))
+				{
+					continue;
+				}
+				const float Drop = ARMBuildableRoad::ArchDropBetween(D, ArchSpan.X, FMath::Max(ArchSpan.Y, ArchSpan.X + 1.f), Crown);
+				Out.Points.Add(F.Pos + F.Right * (Half * Side) - FVector::UpVector * Drop);
 				Out.Ups.Add(F.Up);
 				Out.Rights.Add(F.Right);
 			}

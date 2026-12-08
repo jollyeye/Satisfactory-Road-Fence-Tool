@@ -182,6 +182,12 @@ quadratic Bezier; twisted if the ends are turned differently, but one twist only
 - 2026-12-08: works. Changed: on roads, arches and curbs the beam's centre lies on the curve (not resting on it /
   hanging under it); the "Two clicks" build mode dropped (it duplicated the game's Default mode, which is the two
   clicks).
+- 2026-12-08: the nudge moved the hologram but the click built the beam without it: the game unlocks the hologram
+  when the click builds, and the lock change cleared the nudge first. The nudge is now kept (a new aim starts it over).
+  On arches the beam sometimes stopped short of the pillars: a smooth curve through 1 m points rounded off the corner
+  where the arch meets the pillar. Now the arch line is the arch's own formula (`ArchDropBetween`), between its
+  springings; a bridge's spans are found in the samples (a pillar is a flat stretch as deep as the springing: an arch
+  ends where its steep line turns flat, the next begins where the flat turns steeply up).
 - Curve: a cubic Bezier now (a quadratic can't leave both ends square to their surfaces): handles along the two end
   directions, sized like a circular arc's ((4/3) tan(turn/4) x radius: a third of the distance when straight, two
   thirds for a half turn), so floor to floor is nearly a half circle and both end faces lie flat. Saved: end, two
@@ -207,3 +213,8 @@ pipes along a road's curve (answered on the issue). To add:
 ## Fences snap to other fence ends (asked 2026-12-08, not started)
 Road fences and fence walls snap their start and end to the free ends of other fences (and fence walls), so a fence
 can be continued where another one stops, off the road too.
+
+## Wall attachments on straight slopes and bridges (asked 2026-12-08, not started)
+The game's wall attachments (conveyor / pipe / power wall mounts, wall holes, signs, lights...) snap onto the Side
+Slopes tool's straight walls (90°) and onto the arch bridges' walls and pillars, like they do on fence walls and the
+tunnel.

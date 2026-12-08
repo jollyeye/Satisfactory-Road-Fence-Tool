@@ -301,8 +301,12 @@ ENudgeFailReason ARMCurvedBeamHologram::NudgeHologram(const FVector& NudgeInput,
 void ARMCurvedBeamHologram::OnHologramLockStateChanged()
 {
 	Super::OnHologramLockStateChanged();
-	mNudge = FVector::ZeroVector;
-	Place();
+	// The nudge is kept: the game unlocks the hologram when the click builds it, and clearing the nudge then built the
+	// beam where it was before the nudge. A new aim (unlocked) starts the nudge over (SetHologramLocationAndRotation).
+	if (IsHologramLocked())
+	{
+		Place();
+	}
 }
 
 void ARMCurvedBeamHologram::Scroll(int32 delta)
