@@ -60,6 +60,9 @@ public:
 	/** Server, before the beam finishes spawning: the shape in actor space (see the file comment). */
 	void SetShape(const FVector& End, const FVector& Control1, const FVector& Control2, const FVector& EndUp);
 
+	/** The beam's two end faces, world space: centre, direction out of the beam, up (0 the base, 1 the end). */
+	void GetWorldEnd(int32 Which, FVector& OutCentre, FVector& OutOut, FVector& OutUp) const;
+
 	/** The game beam this one looks like (set on the class by the asset script: Build_Beam_Painted). */
 	UPROPERTY(EditDefaultsOnly, Category = "Road Maker")
 	TSubclassOf<AFGBuildable> mGameBeamClass;

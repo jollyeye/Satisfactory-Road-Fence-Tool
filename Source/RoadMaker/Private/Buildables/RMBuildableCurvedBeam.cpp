@@ -37,6 +37,23 @@ void ARMBuildableCurvedBeam::SetShape(const FVector& End, const FVector& Control
 	}
 }
 
+void ARMBuildableCurvedBeam::GetWorldEnd(int32 Which, FVector& OutCentre, FVector& OutOut, FVector& OutUp) const
+{
+	const FTransform& T = GetActorTransform();
+	if (Which == 0)
+	{
+		OutCentre = T.GetLocation();
+		OutOut = -T.GetUnitAxis(EAxis::X);
+		OutUp = T.GetUnitAxis(EAxis::Z);
+		return;
+	}
+	TArray<FRMFrame> Frames;
+	SampleFrames(mEnd, mControl1, mControl2, mEndUp, Frames, 100.f);
+	OutCentre = T.TransformPosition(mEnd);
+	OutOut = T.TransformVectorNoScale(Frames.Last().Fwd).GetSafeNormal();
+	OutUp = T.TransformVectorNoScale(Frames.Last().Up).GetSafeNormal();
+}
+
 // ---------------------------------------------------------------------------------------------------------------------
 // The curve
 // ---------------------------------------------------------------------------------------------------------------------

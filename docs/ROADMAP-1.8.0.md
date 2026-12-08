@@ -136,6 +136,16 @@ quadratic Bezier; twisted if the ends are turned differently, but one twist only
   texture), and V ran on past it. Now the beam is split into whole pieces of about 4 m (squeezed to fit) and the
   texture starts over at each (a doubled ring at each joint), as the game repeats its mesh. The mesh read back is also
   kept in the mod (`PaintedBeamVerts`), used if reading back fails and on dedicated servers.
+- Snap points (asked 2026-12-08, built, to test): `RMBeamSnap::Find` for both ends. Beam ends (curved: the end face's
+  centre, continuing it with its up; the game's beams: the end face's centre, their up); the game's foundations: a 1 m
+  grid on every face (cell centres from the edges; origin half way up, X depth, Y width); the game's walls: whole metres
+  from the middle of the wall on every face (origin at the foot, X through, Y along); the game's beams' sides: every
+  metre along on the middle of the face; road ends and intersection mouths: across the end face every 1 m from the
+  centre, half way down the slab; fence walls: like wall attachments (free along, 1 m heights); the tunnel's arch and
+  the gantry: their wall attachment points; other game buildings: a 1 m grid in their own axes. Ramps' sloped faces:
+  as aimed. Foundations, walls and beams are lightweight (no actor): found through the instance manager
+  (`ResolveHit`) and `AFGLightweightBuildableSubsystem::ResolveLightweightInstance`. On a grid the end's up is the grid
+  axis nearest the view (base) or the carried up (end); scroll turns from there. Hint " (on a snap point)".
 - Curve: a cubic Bezier now (a quadratic can't leave both ends square to their surfaces): handles along the two end
   directions, sized like a circular arc's ((4/3) tan(turn/4) x radius: a third of the distance when straight, two
   thirds for a half turn), so floor to floor is nearly a half circle and both end faces lie flat. Saved: end, two

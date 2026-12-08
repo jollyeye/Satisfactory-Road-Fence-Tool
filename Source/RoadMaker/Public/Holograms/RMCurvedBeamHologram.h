@@ -61,6 +61,9 @@ protected:
 	bool mHasEnd = false;
 	float mLength = 0.f;
 	float mTwistDegrees = 0.f;
+	/** The end is on a snap point (what: for the hint). */
+	bool mSnapped = false;
+	FString mSnapWhat;
 	int32 mScrollAtStepStart = 0;
 	double mLastClickTime = 0.0;
 

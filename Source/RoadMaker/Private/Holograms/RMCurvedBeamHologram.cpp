@@ -1,6 +1,7 @@
 #include "Holograms/RMCurvedBeamHologram.h"
 #include "Buildables/RMBuildableCurvedBeam.h"
 #include "Holograms/RMDisqualifiers.h"
+#include "Holograms/RMBeamSnap.h"
 #include "Holograms/RMHologramLook.h"
 #include "RoadMakerModule.h"
 #include "UI/RMScreenHint.h"
@@ -90,13 +91,29 @@ void ARMCurvedBeamHologram::SetHologramLocationAndRotation(const FHitResult& hit
 		UpdateHint();
 		return;
 	}
-	const FVector Normal = hitResult.ImpactNormal.GetSafeNormal();
+	// Where the end goes: a snap point (beam ends, grids on foundations and walls, road ends...), else as aimed.
+	FRMBeamSnap Snap;
+	mSnapped = RMBeamSnap::Find(GetWorld(), hitResult, Snap);
+	const FVector Point = mSnapped ? Snap.Location : FVector(hitResult.ImpactPoint);
+	const FVector Normal = mSnapped ? Snap.Normal.GetSafeNormal() : hitResult.ImpactNormal.GetSafeNormal();
+	mSnapWhat = mSnapped ? Snap.What : FString();
 	const float Scroll = static_cast<float>(GetScrollRotateValue() - mScrollAtStepStart);
+	// The up an end has before scrolling: another beam's own (continuing it), the grid's axis nearest Want, or Want.
+	auto BaseUp = [&](const FVector& Want)
+	{
+		const FVector W = (Want - Normal * FVector::DotProduct(Want, Normal)).GetSafeNormal();
+		if (!mSnapped || Snap.Up.IsNearlyZero())
+		{
+			return W.IsNearlyZero() ? DefaultUp(Normal) : W;
+		}
+		const FVector U = (Snap.Up - Normal * FVector::DotProduct(Snap.Up, Normal)).GetSafeNormal();
+		return Snap.bExactUp || W.IsNearlyZero() ? U : RMBeamSnap::NearestQuarter(U, Normal, W);
+	};
 	if (mStep == 0)
 	{
-		// The base: on the aimed surface, the beam leaving straight out of it; scroll turns it about that line.
-		const FVector Up = DefaultUp(Normal).RotateAngleAxis(Scroll, Normal);
-		SetActorLocationAndRotation(hitResult.ImpactPoint, FRotationMatrix::MakeFromXZ(Normal, Up).Rotator());
+		// The base: on the surface, the beam leaving straight out of it; scroll turns it about that line.
+		const FVector Up = BaseUp(DefaultUp(Normal)).RotateAngleAxis(Scroll, Normal);
+		SetActorLocationAndRotation(Point, FRotationMatrix::MakeFromXZ(Normal, Up).Rotator());
 		mEnd = FVector(RMCurvedBeamTool::StubLength, 0.f, 0.f);
 		mControl1 = mEnd / 3.f;
 		mControl2 = mEnd * (2.f / 3.f);
@@ -107,18 +124,23 @@ void ARMCurvedBeamHologram::SetHologramLocationAndRotation(const FHitResult& hit
 	}
 	else
 	{
-		// The end: arriving straight into the aimed surface. Its up before scrolling is the base's up carried along
-		// the curve (no twist); scroll turns it, and the beam twists the shortest way round to it.
+		// The end: arriving straight into the surface. Its up before scrolling: the base's up carried along the curve
+		// (no twist), or on a snap point the grid's axis nearest that (another beam's end: its own); scroll turns it,
+		// and the beam twists the shortest way round to it.
 		const FTransform& T = GetActorTransform();
-		mEnd = T.InverseTransformPosition(hitResult.ImpactPoint);
+		mEnd = T.InverseTransformPosition(Point);
 		const FVector EndDir = T.InverseTransformVectorNoScale(-Normal);
 		ARMBuildableCurvedBeam::ControlPoints(mEnd, EndDir, mControl1, mControl2);
 		TArray<FRMFrame> Untwisted;
 		ARMBuildableCurvedBeam::SampleFrames(mEnd, mControl1, mControl2, FVector::ZeroVector, Untwisted, 100.f);
 		const FRMFrame& Last = Untwisted.Last();
-		mEndUp = Last.Up.RotateAngleAxis(Scroll, Last.Fwd);
-		// The twist shown: the scroll, the shortest way round (what SampleFrames builds).
-		mTwistDegrees = FRotator::NormalizeAxis(Scroll);
+		const FVector CarriedWorld = T.TransformVectorNoScale(Last.Up);
+		const FVector UpWorld = BaseUp(CarriedWorld).RotateAngleAxis(Scroll, Normal);
+		mEndUp = T.InverseTransformVectorNoScale(UpWorld);
+		// The twist shown: from the carried up to the end's, the shortest way round (what SampleFrames builds).
+		const FVector WantUp = (mEndUp - Last.Fwd * FVector::DotProduct(mEndUp, Last.Fwd)).GetSafeNormal();
+		mTwistDegrees = FMath::RadiansToDegrees(FMath::Atan2(FVector::DotProduct(FVector::CrossProduct(Last.Up, WantUp), Last.Fwd),
+			FVector::DotProduct(Last.Up, WantUp)));
 		mLength = Last.Dist;
 		mHasEnd = mLength >= ARMBuildableCurvedBeam::MinLength && mLength <= ARMBuildableCurvedBeam::MaxLength;
 	}
@@ -162,20 +184,24 @@ void ARMCurvedBeamHologram::CheckValidPlacement()
 
 void ARMCurvedBeamHologram::UpdateHint()
 {
+	const FText Snapped = mSnapped ? NSLOCTEXT("RoadMaker", "CurvedBeamSnapped", " (on a snap point)") : FText::GetEmpty();
+	FText Hint;
 	if (mStep == 0)
 	{
-		RMScreenHint::Show(GetWorld(), NSLOCTEXT("RoadMaker", "CurvedBeamBaseHint", "Curved Beam: click a surface for the base (scroll turns the base)"));
+		Hint = NSLOCTEXT("RoadMaker", "CurvedBeamBaseHint", "Curved Beam: click a surface for the base (scroll turns the base)");
 	}
 	else if (mLength > ARMBuildableCurvedBeam::MaxLength)
 	{
 		RMScreenHint::Show(GetWorld(), FText::Format(NSLOCTEXT("RoadMaker", "CurvedBeamTooLongHint", "Curved Beam: too long ({0} m, at most {1} m)"),
 			FText::AsNumber(FMath::RoundToInt(mLength / 100.f)), FText::AsNumber(FMath::RoundToInt(ARMBuildableCurvedBeam::MaxLength / 100.f))), true);
+		return;
 	}
 	else
 	{
-		RMScreenHint::Show(GetWorld(), FText::Format(NSLOCTEXT("RoadMaker", "CurvedBeamEndHint", "Curved Beam: click a surface for the end (scroll turns the end). {0} m long, twist {1} degrees"),
-			FText::AsNumber(FMath::RoundToInt(mLength / 100.f)), FText::AsNumber(FMath::RoundToInt(mTwistDegrees))));
+		Hint = FText::Format(NSLOCTEXT("RoadMaker", "CurvedBeamEndHint", "Curved Beam: click a surface for the end (scroll turns the end). {0} m long, twist {1} degrees"),
+			FText::AsNumber(FMath::RoundToInt(mLength / 100.f)), FText::AsNumber(FMath::RoundToInt(mTwistDegrees)));
 	}
+	RMScreenHint::Show(GetWorld(), FText::Join(FText::GetEmpty(), Hint, Snapped));
 }
 
 void ARMCurvedBeamHologram::ConfigureActor(AFGBuildable* inBuildable) const
