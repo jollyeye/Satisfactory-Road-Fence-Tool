@@ -248,8 +248,6 @@ namespace RMBeamSnapDetail
 	}
 }
 
-using namespace RMBeamSnapDetail;
-
 FVector RMBeamSnap::NearestQuarter(const FVector& Up, const FVector& Normal, const FVector& Want)
 {
 	FVector Best = Up;
@@ -272,11 +270,11 @@ bool RMBeamSnap::Find(UWorld* World, const FHitResult& Hit, FRMBeamSnap& Out)
 	AActor* Actor = Hit.GetActor();
 	if (ARMBuildableCurvedBeam* Beam = Cast<ARMBuildableCurvedBeam>(Actor))
 	{
-		return SnapCurvedBeam(Beam, Hit, Out);
+		return RMBeamSnapDetail::SnapCurvedBeam(Beam, Hit, Out);
 	}
 	if (ARMBuildableFence* Fence = Cast<ARMBuildableFence>(Actor))
 	{
-		return Fence->IsWall() && SnapFenceWall(Fence, Hit, Out);
+		return Fence->IsWall() && RMBeamSnapDetail::SnapFenceWall(Fence, Hit, Out);
 	}
 	if (ARMBuildableTunnel* Tunnel = Cast<ARMBuildableTunnel>(Actor))
 	{
@@ -302,7 +300,7 @@ bool RMBeamSnap::Find(UWorld* World, const FHitResult& Hit, FRMBeamSnap& Out)
 	}
 	if (Cast<ARMBuildableRoad>(Actor) || Cast<ARMBuildableIntersection>(Actor))
 	{
-		return SnapRoadEnd(World, Hit, Out);
+		return RMBeamSnapDetail::SnapRoadEnd(World, Hit, Out);
 	}
 	if (Cast<ARMBuildableProcedural>(Actor))
 	{
@@ -310,5 +308,5 @@ bool RMBeamSnap::Find(UWorld* World, const FHitResult& Hit, FRMBeamSnap& Out)
 	}
 	UClass* Class = nullptr;
 	FTransform T;
-	return ResolveBuilding(World, Hit, Class, T) && Class && SnapBuilding(Class, T, Hit, Out);
+	return RMBeamSnapDetail::ResolveBuilding(World, Hit, Class, T) && Class && RMBeamSnapDetail::SnapBuilding(Class, T, Hit, Out);
 }
