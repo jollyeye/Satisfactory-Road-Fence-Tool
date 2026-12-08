@@ -177,6 +177,26 @@ namespace RMBeamSnapDetail
 		bool bExact = false;
 		const UObject* CDO = Class->GetDefaultObject();
 		const FString ClassName = Class->GetName();
+		if (ClassName.Contains(TEXT("Beam")) && ClassName.Contains(TEXT("Connector")))
+		{
+			// Beam connectors (single and double): one point per face, its middle (the connector's origin is its
+			// middle, on the beam's centre line), the beam leaving straight out of the face aimed at.
+			for (int32 A = 0; A < 3; ++A)
+			{
+				if (A != Axis)
+				{
+					P[A] = 0.f;
+				}
+			}
+			FVector LocalN = FVector::ZeroVector;
+			LocalN[Axis] = N[Axis] >= 0.f ? 1.f : -1.f;
+			Out.Location = T.TransformPosition(P);
+			Out.Normal = T.TransformVectorNoScale(LocalN).GetSafeNormal();
+			Out.Up = T.TransformVectorNoScale(Axis == 2 ? FVector::ForwardVector : FVector::UpVector).GetSafeNormal();
+			Out.bExactUp = false;
+			Out.What = TEXT("beam connector");
+			return true;
+		}
 		if (ClassName.Contains(TEXT("Beam")) && ClassName.Contains(TEXT("Support")))
 		{
 			// The beam support: one point, the middle of its top (its Z is out of the face it stands on, its origin on

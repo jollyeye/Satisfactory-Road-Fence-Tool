@@ -6,6 +6,7 @@
 //  - Road ends and intersection mouths: across the end face every 1 m from the centre, half way down the slab.
 //  - Fence walls: like wall attachments (free along the wall, every 1 m in height); the tunnel's arch and the sign
 //    gantry: their wall attachment points.
+//  - The game's beam connectors: the middle of the face aimed at, the beam straight out of it.
 //  - The game's beam support: its one point, the middle of its top (the face beams go on).
 //  - Other game buildings: a 1 m grid in their own axes (cell centres from their origin).
 #pragma once

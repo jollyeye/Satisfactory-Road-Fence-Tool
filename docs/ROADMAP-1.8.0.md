@@ -159,6 +159,11 @@ quadratic Bezier; twisted if the ends are turned differently, but one twist only
   (frames every 25 cm), turned with the curve; how a connector sits relative to a beam is learnt from the game's own
   placement on a game beam (`GConnectorOnBeam`, logged "Beam connector ... on a game beam"), until then X along the
   beam; scroll turns it about the beam.
+- 2026-12-08: all tested OK (connector orientation right with X along the beam: the learning dropped). Asked: the
+  connector slides smoothly (not 25 cm steps), snaps at the ends; the curved beam snaps to a connector's face middle.
+  Done: the aim's nearest point on the centre line (between samples); within 1 m of an end it sits flush with it (its
+  middle 50 cm in) and never hangs over. Connectors (single, double): one snap point per face, its middle (origin =
+  the connector's middle), the beam straight out of the face aimed at.
 - Curve: a cubic Bezier now (a quadratic can't leave both ends square to their surfaces): handles along the two end
   directions, sized like a circular arc's ((4/3) tan(turn/4) x radius: a third of the distance when straight, two
   thirds for a half turn), so floor to floor is nearly a half circle and both end faces lie flat. Saved: end, two

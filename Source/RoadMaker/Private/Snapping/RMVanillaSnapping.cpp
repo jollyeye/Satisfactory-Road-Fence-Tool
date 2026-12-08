@@ -3437,12 +3437,6 @@ namespace
 		return Build && Build->GetName().Contains(TEXT("Beam")) && Build->GetName().Contains(TEXT("Connector"));
 	}
 
-	/**
-	 * How a connector sits on a game beam, relative to the beam (per connector class): learnt when one is aimed at a game
-	 * beam (the game's own placement), so it sits the same way on a curved beam. Until then: its X along the beam.
-	 */
-	TMap<TWeakObjectPtr<UClass>, FQuat> GConnectorOnBeam;
-
 	/** Beam connectors on a curved beam (1.8.0): on its centre line where the aim is nearest, turned with the curve. */
 	template <typename TScope, typename THologram>
 	bool PlaceConnectorOnCurvedBeam(TScope& Scope, THologram* Hologram, const FHitResult& Hit)
@@ -3458,64 +3452,52 @@ namespace
 		{
 			return false;
 		}
-		int32 Best = 0;
+		// Smoothly along the centre line: the aim's nearest point on it (between the samples); near an end (within 1 m)
+		// it snaps to sit flush with the end (its middle half a metre in), and it never hangs over an end.
+		const float Length = Frames.Last().Dist;
+		float Along = 0.f;
 		float BestD = TNumericLimits<float>::Max();
-		for (int32 I = 0; I < Frames.Num(); ++I)
+		for (int32 I = 0; I + 1 < Frames.Num(); ++I)
 		{
-			const float D = FVector::DistSquared(Frames[I].Pos, Hit.Location);
+			const FVector A = Frames[I].Pos;
+			const FVector Seg = Frames[I + 1].Pos - A;
+			const float T = FMath::Clamp(FVector::DotProduct(Hit.Location - A, Seg) / FMath::Max(Seg.SizeSquared(), 1.f), 0.f, 1.f);
+			const float D = FVector::DistSquared(A + Seg * T, Hit.Location);
 			if (D < BestD)
 			{
 				BestD = D;
-				Best = I;
+				Along = FMath::Lerp(Frames[I].Dist, Frames[I + 1].Dist, T);
 			}
 		}
-		const FRMFrame& F = Frames[Best];
-		const FQuat BeamRot = FRotationMatrix::MakeFromXZ(F.Fwd, F.Up).ToQuat();
-		const FQuat* Rel = GConnectorOnBeam.Find(Hologram->GetBuildClass().Get());
-		const FQuat Rot = FQuat(F.Fwd, FMath::DegreesToRadians(FRMSnapAccess::ScrollDegrees(Hologram))) * BeamRot * (Rel ? *Rel : FQuat::Identity);
-		Hologram->SetActorLocationAndRotation(F.Pos, Rot);
+		constexpr float EndInset = 50.f; // half a connector
+		constexpr float EndZone = 100.f;
+		if (Length > 2.f * EndInset)
+		{
+			Along = Along < EndZone ? EndInset : (Along > Length - EndZone ? Length - EndInset : Along);
+		}
+		else
+		{
+			Along = Length * 0.5f;
+		}
+		int32 I = 0;
+		while (I < Frames.Num() - 2 && Frames[I + 1].Dist < Along)
+		{
+			++I;
+		}
+		const FRMFrame& A = Frames[I];
+		const FRMFrame& B = Frames[I + 1];
+		const float T = FMath::Clamp((Along - A.Dist) / FMath::Max(B.Dist - A.Dist, 0.01f), 0.f, 1.f);
+		const FVector Pos = FMath::Lerp(A.Pos, B.Pos, T);
+		const FVector Fwd = FMath::Lerp(A.Fwd, B.Fwd, T).GetSafeNormal();
+		FVector Up = FMath::Lerp(A.Up, B.Up, T);
+		Up = (Up - Fwd * FVector::DotProduct(Up, Fwd)).GetSafeNormal();
+		// As on the game's beams: its X along the beam, Z its up (checked in game); scroll turns it about the beam.
+		const FQuat BeamRot = FRotationMatrix::MakeFromXZ(Fwd, Up).ToQuat();
+		const FQuat Rot = FQuat(Fwd, FMath::DegreesToRadians(FRMSnapAccess::ScrollDegrees(Hologram))) * BeamRot;
+		Hologram->SetActorLocationAndRotation(Pos, Rot);
 		GAttachOnWall.Add(Hologram); // the game's surface checks are dropped (see ValidatePlacementAndCost)
 		Scope.Cancel();
 		return true;
-	}
-
-	/** Learns how a connector sits on a game beam (see GConnectorOnBeam), when the game placed it there unturned. */
-	void LearnConnectorOnBeam(AFGHologram* Hologram, const FHitResult& Hit)
-	{
-		if (!IsBeamConnector(Hologram) || !Hologram->GetWorld() || !FMath::IsNearlyZero(FRMSnapAccess::ScrollDegrees(Hologram)))
-		{
-			return;
-		}
-		UClass* Class = nullptr;
-		FTransform T;
-		if (!RMBeamSnap::ResolveBuilding(Hologram->GetWorld(), Hit, Class, T) || !Class || !Class->IsChildOf(AFGBuildableBeam::StaticClass()))
-		{
-			return;
-		}
-		// Rounded to quarter turns (the game lines it up with the beam's axes).
-		const FMatrix M = FRotationMatrix::Make(T.GetRotation().Inverse() * Hologram->GetActorQuat());
-		auto Square = [](FVector V)
-		{
-			const FVector A = V.GetAbs();
-			const int32 I = A.X >= A.Y && A.X >= A.Z ? 0 : (A.Y >= A.Z ? 1 : 2);
-			FVector R = FVector::ZeroVector;
-			R[I] = V[I] >= 0.f ? 1.f : -1.f;
-			return R;
-		};
-		const FVector X = Square(M.GetScaledAxis(EAxis::X));
-		const FVector Z = Square(M.GetScaledAxis(EAxis::Z));
-		if (FMath::Abs(FVector::DotProduct(X, Z)) > 0.5f)
-		{
-			return;
-		}
-		const FQuat Rel = FRotationMatrix::MakeFromXZ(X, Z).ToQuat();
-		const FQuat* Old = GConnectorOnBeam.Find(Hologram->GetBuildClass().Get());
-		if (!Old || !Old->Equals(Rel, 0.01f))
-		{
-			GConnectorOnBeam.Add(Hologram->GetBuildClass().Get(), Rel);
-			UE_LOG(LogRoadMaker, Log, TEXT("Beam connector %s on a game beam: its X along the beam's %s, its Z along %s"),
-				*Hologram->GetBuildClass()->GetName(), *X.ToCompactString(), *Z.ToCompactString());
-		}
 	}
 
 	/** Puts a wall attachment flat on a fence wall or gantry face, no snap key needed. */
@@ -4599,10 +4581,6 @@ void RMVanillaSnapping::InstallHooks()
 		[](AFGBuildableHologram* Hologram, const FHitResult& Hit)
 		{
 			BeamLog(Hologram);
-			if (!GAttachOnWall.Contains(Hologram))
-			{
-				LearnConnectorOnBeam(Hologram, Hit);
-			}
 		});
 	// Debug log: which meshes the game's beam hologram uses (H-beam gantry research).
 	SUBSCRIBE_METHOD_VIRTUAL_AFTER(AFGBeamHologram::SetHologramLocationAndRotation, GetMutableDefault<AFGBeamHologram>(),
