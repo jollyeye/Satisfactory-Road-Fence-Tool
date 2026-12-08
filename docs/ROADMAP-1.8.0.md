@@ -188,6 +188,8 @@ quadratic Bezier; twisted if the ends are turned differently, but one twist only
   where the arch meets the pillar. Now the arch line is the arch's own formula (`ArchDropBetween`), between its
   springings; a bridge's spans are found in the samples (a pillar is a flat stretch as deep as the springing: an arch
   ends where its steep line turns flat, the next begins where the flat turns steeply up).
+- 2026-12-08: Follow the Curve had no rotation: scroll now rolls the beam about its centre line (every up turned the
+  same about the course there). Hint and build mode text say so.
 - Curve: a cubic Bezier now (a quadratic can't leave both ends square to their surfaces): handles along the two end
   directions, sized like a circular arc's ((4/3) tan(turn/4) x radius: a third of the distance when straight, two
   thirds for a half turn), so floor to floor is nearly a half circle and both end faces lie flat. Saved: end, two

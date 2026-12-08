@@ -1598,7 +1598,7 @@ msgstr ""
 #. Key:	CurvedBeamFollowHint
 #: Source/RoadMaker/Private/Holograms/RMCurvedBeamHologram.cpp
 msgctxt "RoadMaker,CurvedBeamFollowHint"
-msgid "Curved Beam, Follow the Curve: {0} m along it (click to build; H, then the nudge keys: sideways, up / down)"
+msgid "Curved Beam, Follow the Curve: {0} m along it (click to build; scroll rolls it; H, then the nudge keys: sideways, up / down)"
 msgstr ""
 
 #. Key:	CurvedBeamFollowAimHint
@@ -1622,5 +1622,5 @@ msgstr ""
 #. Key:	BuildMode.BeamFollow.Desc
 #: Content/Text/ST_RoadMaker.uasset
 msgctxt "RoadMakerAssets,BuildMode.BeamFollow.Desc"
-msgid "Aim at a road (its top every 1 m across, out to its edges, or under its arch), a fence wall (every 1 m in height) or an intersection curb: the beam follows it. One click builds it; H and the nudge keys move it sideways and up or down."
+msgid "Aim at a road (its top every 1 m across, out to its edges, or under its arch), a fence wall (every 1 m in height) or an intersection curb: the beam follows it. One click builds it; scroll rolls it about its centre line; H and the nudge keys move it sideways and up or down."
 msgstr ""

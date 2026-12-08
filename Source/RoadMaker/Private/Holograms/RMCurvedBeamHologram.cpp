@@ -181,19 +181,24 @@ void ARMCurvedBeamHologram::PlaceFollow()
 		UpdateHint();
 		return;
 	}
-	// The nudge: sideways (along each point's right) and up / down (its up); forward does nothing here.
-	TArray<FVector> World;
-	for (int32 I = 0; I < mCoursePoints.Num(); ++I)
+	// The nudge: sideways (along each point's right) and up / down (its up); forward does nothing here. Scroll rolls
+	// the beam about its own centre line (every point's up turned the same about the course's direction there).
+	const float Roll = static_cast<float>(GetScrollRotateValue() - mScrollAtStepStart);
+	const int32 N = mCoursePoints.Num();
+	TArray<FVector> World, Ups;
+	for (int32 I = 0; I < N; ++I)
 	{
 		World.Add(mCoursePoints[I] + mCourseRights[I] * mNudge.Y + mCourseUps[I] * mNudge.Z);
+		const FVector Along = (mCoursePoints[FMath::Min(I + 1, N - 1)] - mCoursePoints[FMath::Max(I - 1, 0)]).GetSafeNormal();
+		Ups.Add(Along.IsNearlyZero() ? mCourseUps[I] : mCourseUps[I].RotateAngleAxis(Roll, Along));
 	}
 	const FVector Fwd0 = (World[1] - World[0]).GetSafeNormal();
-	SetActorLocationAndRotation(World[0], FRotationMatrix::MakeFromXZ(Fwd0, mCourseUps[0]).Rotator());
+	SetActorLocationAndRotation(World[0], FRotationMatrix::MakeFromXZ(Fwd0, Ups[0]).Rotator());
 	const FTransform& T = GetActorTransform();
-	for (int32 I = 0; I < World.Num(); ++I)
+	for (int32 I = 0; I < N; ++I)
 	{
 		mPathPoints.Add(T.InverseTransformPosition(World[I]));
-		mPathUps.Add(T.InverseTransformVectorNoScale(mCourseUps[I]));
+		mPathUps.Add(T.InverseTransformVectorNoScale(Ups[I]));
 	}
 	TArray<FRMFrame> Frames;
 	ARMBuildableCurvedBeam::SamplePathFrames(mPathPoints, mPathUps, Frames, 100.f);
@@ -377,7 +382,7 @@ void ARMCurvedBeamHologram::UpdateHint()
 	if (IsFollowMode())
 	{
 		RMScreenHint::Show(GetWorld(), mHasEnd
-			? FText::Format(NSLOCTEXT("RoadMaker", "CurvedBeamFollowHint", "Curved Beam, Follow the Curve: {0} m along it (click to build; H, then the nudge keys: sideways, up / down)"),
+			? FText::Format(NSLOCTEXT("RoadMaker", "CurvedBeamFollowHint", "Curved Beam, Follow the Curve: {0} m along it (click to build; scroll rolls it; H, then the nudge keys: sideways, up / down)"),
 				FText::AsNumber(FMath::RoundToInt(mLength / 100.f)))
 			: NSLOCTEXT("RoadMaker", "CurvedBeamFollowAimHint", "Curved Beam, Follow the Curve: aim at a road (its top every 1 m across, its edges, the arch under it), a fence wall or an intersection curb"),
 			!mHasEnd);
