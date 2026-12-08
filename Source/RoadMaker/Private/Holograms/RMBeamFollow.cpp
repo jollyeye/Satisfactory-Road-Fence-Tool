@@ -8,7 +8,6 @@
 namespace RMBeamFollowDetail
 {
 	constexpr float PointStep = 100.f;   // course points 1 m apart
-	constexpr float BeamHalf = 50.f;     // half the beam: it rests on what it follows (or hangs under an arch)
 	constexpr float SpanJump = 100.f;    // an arch's line jumping this much in 1 m: a pillar face (bridge spans)
 
 	/** Keeps at most MaxCount points of [First, Last], centred on Aim. */
@@ -61,8 +60,7 @@ namespace RMBeamFollowDetail
 		int32 First = 0, Last = Frames.Num() - 1;
 		if (bArch && Samples.Num() > 0 && Below > Road->GetRoadHeight() + 50.f && FMath::Abs(Lateral) > Half - 200.f)
 		{
-			// Under the arch on this side: the arch's line at the edge (its drop below the edge), the beam hanging under
-			// it. A bridge: the span aimed at only (the line jumps at the pillars' faces).
+			// Under the arch on this side: the beam's centre on the arch's line at the edge (its drop below the edge). A bridge: the span aimed at only (the line jumps at the pillars' faces).
 			TArray<float> Drops;
 			for (const FRMFrame& F : Frames)
 			{
@@ -82,19 +80,19 @@ namespace RMBeamFollowDetail
 			for (int32 I = First; I <= Last; ++I)
 			{
 				const FRMFrame& F = Frames[I];
-				Out.Points.Add(F.Pos + F.Right * (Half * Side) - FVector::UpVector * (Drops[I] + BeamHalf));
+				Out.Points.Add(F.Pos + F.Right * (Half * Side) - FVector::UpVector * Drops[I]);
 				Out.Ups.Add(F.Up);
 				Out.Rights.Add(F.Right);
 			}
 			return Out.IsValid();
 		}
-		// On the road: every 1 m across from the centre line, out to the edges; resting on the top.
+		// On the road: every 1 m across from the centre line, out to the edges; the beam's centre on the road's top.
 		const float Across = FMath::Clamp(FMath::RoundToFloat(Lateral / PointStep) * PointStep, -Half, Half);
 		Window(First, Last, K, MaxCount);
 		for (int32 I = First; I <= Last; ++I)
 		{
 			const FRMFrame& F = Frames[I];
-			Out.Points.Add(F.Pos + F.Right * Across + F.Up * BeamHalf);
+			Out.Points.Add(F.Pos + F.Right * Across);
 			Out.Ups.Add(F.Up);
 			Out.Rights.Add(F.Right);
 		}
@@ -149,7 +147,7 @@ namespace RMBeamFollowDetail
 		{
 			return false;
 		}
-		// The curb every 1 m, resting on the top of the slab along it.
+		// The curb every 1 m, the beam's centre on it (the top of the slab).
 		TArray<FVector> Line;
 		Line.Add((*Best)[0]);
 		float Carry = 0.f;
@@ -177,7 +175,7 @@ namespace RMBeamFollowDetail
 		for (int32 I = 0; I < Line.Num(); ++I)
 		{
 			const FVector Fwd = (Line[FMath::Min(I + 1, Line.Num() - 1)] - Line[FMath::Max(I - 1, 0)]).GetSafeNormal();
-			Out.Points.Add(Line[I] + FVector::UpVector * BeamHalf);
+			Out.Points.Add(Line[I]);
 			Out.Ups.Add(FVector::UpVector);
 			Out.Rights.Add(FVector::CrossProduct(FVector::UpVector, Fwd).GetSafeNormal());
 		}

@@ -504,17 +504,12 @@ finish(holo_slopes)
 
 holo_gantry = make_bp("Holograms", "Holo_SignGantry", RMGantryHologram)
 finish(holo_gantry)
-# Curved beam build modes (1.8.0): two clicks (the default) and Follow the Curve.
-bm_beam_two = make_bp("Holograms", "BM_BeamTwoClicks", BuildModeDescriptor)
-setp(cdo(bm_beam_two), text("Two clicks", "BuildMode.BeamTwoClicks"), "m_display_name", "mDisplayName")
-setp(cdo(bm_beam_two), text("Click a surface for the base, then a surface for the end: the beam curves between them, leaving and arriving straight. Scroll turns each end; H and the nudge keys move it.", "BuildMode.BeamTwoClicks.Desc"), "m_description", "mDescription")
-finish(bm_beam_two)
+# Curved beam build mode (1.8.0): Follow the Curve (the default build mode is the two clicks).
 bm_beam_follow = make_bp("Holograms", "BM_BeamFollow", BuildModeDescriptor)
 setp(cdo(bm_beam_follow), text("Follow the Curve", "BuildMode.BeamFollow"), "m_display_name", "mDisplayName")
 setp(cdo(bm_beam_follow), text("Aim at a road (its top every 1 m across, out to its edges, or under its arch), a fence wall (every 1 m in height) or an intersection curb: the beam follows it. One click builds it; H and the nudge keys move it sideways and up or down.", "BuildMode.BeamFollow.Desc"), "m_description", "mDescription")
 finish(bm_beam_follow)
 holo_curved_beam = make_bp("Holograms", "Holo_CurvedBeam", RMCurvedBeamHologram)
-setp(cdo(holo_curved_beam), bm_beam_two.generated_class(), "m_build_mode_two_clicks", "mBuildModeTwoClicks")
 setp(cdo(holo_curved_beam), bm_beam_follow.generated_class(), "m_build_mode_follow", "mBuildModeFollow")
 finish(holo_curved_beam)
 holo_barrier = make_bp("Holograms", "Holo_BoomBarrier", RMBarrierHologram)

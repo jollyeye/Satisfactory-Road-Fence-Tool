@@ -56,9 +56,7 @@ protected:
 	UPROPERTY(VisibleAnywhere, Category = "Road Maker")
 	UProceduralMeshComponent* mPreviewMesh;
 
-	/** Build modes: two clicks (the default) and Follow the Curve. */
-	UPROPERTY(EditDefaultsOnly, Category = "Road Maker")
-	TSubclassOf<UFGHologramBuildModeDescriptor> mBuildModeTwoClicks;
+	/** Second build mode, Follow the Curve (the default build mode is the two clicks). */
 	UPROPERTY(EditDefaultsOnly, Category = "Road Maker")
 	TSubclassOf<UFGHologramBuildModeDescriptor> mBuildModeFollow;
 

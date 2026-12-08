@@ -142,11 +142,7 @@ bool ARMCurvedBeamHologram::IsFollowMode() const
 
 void ARMCurvedBeamHologram::GetSupportedBuildModes_Implementation(TArray<TSubclassOf<UFGBuildGunModeDescriptor>>& out_buildmodes) const
 {
-	Super::GetSupportedBuildModes_Implementation(out_buildmodes);
-	if (mBuildModeTwoClicks)
-	{
-		out_buildmodes.AddUnique(TSubclassOf<UFGBuildGunModeDescriptor>(mBuildModeTwoClicks.Get()));
-	}
+	Super::GetSupportedBuildModes_Implementation(out_buildmodes); // the default: two clicks
 	if (mBuildModeFollow)
 	{
 		out_buildmodes.AddUnique(TSubclassOf<UFGBuildGunModeDescriptor>(mBuildModeFollow.Get()));

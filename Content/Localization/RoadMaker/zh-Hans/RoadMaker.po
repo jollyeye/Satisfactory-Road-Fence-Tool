@@ -1613,18 +1613,6 @@ msgctxt "RoadMaker,BeamNothingToFollow"
 msgid "Aim at a road, a fence wall or an intersection curb"
 msgstr ""
 
-#. Key:	BuildMode.BeamTwoClicks
-#: Content/Text/ST_RoadMaker.uasset
-msgctxt "RoadMakerAssets,BuildMode.BeamTwoClicks"
-msgid "Two clicks"
-msgstr ""
-
-#. Key:	BuildMode.BeamTwoClicks.Desc
-#: Content/Text/ST_RoadMaker.uasset
-msgctxt "RoadMakerAssets,BuildMode.BeamTwoClicks.Desc"
-msgid "Click a surface for the base, then a surface for the end: the beam curves between them, leaving and arriving straight. Scroll turns each end; H and the nudge keys move it."
-msgstr ""
-
 #. Key:	BuildMode.BeamFollow
 #: Content/Text/ST_RoadMaker.uasset
 msgctxt "RoadMakerAssets,BuildMode.BeamFollow"

@@ -1,5 +1,5 @@
 // Follow the Curve (curved beam build mode, 1.8.0): the course a beam takes along the curve aimed at.
-//  - Roads: along the road on its top, every 1 m across from the centre line out to the edges (the outermost ones sit
+//  - Roads (the beam's centre on the curve): along the road on its top, every 1 m across from the centre line out to the edges (the outermost ones sit
 //    centred on the edges); aimed at a side under a single arch or an arch bridge: along that arch under the road.
 //  - Fence walls: along the wall's centre line, every 1 m in height.
 //  - Intersections: along the curb nearest the aim.

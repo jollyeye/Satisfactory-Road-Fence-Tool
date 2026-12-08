@@ -175,10 +175,13 @@ quadratic Bezier; twisted if the ends are turned differently, but one twist only
   under it, a bridge's span aimed at only (the line jumps > 1 m per metre at pillar faces); fence walls: the centre
   line, every 1 m in height; intersections: the nearest curb (`GetWorldCurbs`), resting on the slab. The beam keeps the
   course as a path (`mPathPoints` / `mPathUps`, actor space, saved and replicated; frames by Catmull-Rom,
-  `SamplePathFrames`); empty path = the Bezier. Nudge (H): sideways and up / down along the course. Build modes
-  `BM_BeamTwoClicks` / `BM_BeamFollow` (keys `BuildMode.BeamTwoClicks(.Desc)`, `BuildMode.BeamFollow(.Desc)`);
+  `SamplePathFrames`); empty path = the Bezier. Nudge (H): sideways and up / down along the course. Build mode
+  `BM_BeamFollow` (keys `BuildMode.BeamFollow(.Desc)`);
   switching mode starts over. Hints `CurvedBeamFollowHint`, `CurvedBeamFollowAimHint`; disqualifier
   `BeamNothingToFollow`.
+- 2026-12-08: works. Changed: on roads, arches and curbs the beam's centre lies on the curve (not resting on it /
+  hanging under it); the "Two clicks" build mode dropped (it duplicated the game's Default mode, which is the two
+  clicks).
 - Curve: a cubic Bezier now (a quadratic can't leave both ends square to their surfaces): handles along the two end
   directions, sized like a circular arc's ((4/3) tan(turn/4) x radius: a third of the distance when straight, two
   thirds for a half turn), so floor to floor is nearly a half circle and both end faces lie flat. Saved: end, two
