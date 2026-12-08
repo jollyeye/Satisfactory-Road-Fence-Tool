@@ -142,7 +142,7 @@ void ARMBuildableCurvedBeam::SampleFrames(const FVector& End, const FVector& Con
 
 namespace
 {
-	struct FRawMesh
+	struct FRMBeamRawMesh
 	{
 		TArray<FVector> Verts;
 		TArray<int32> Tris;
@@ -152,7 +152,7 @@ namespace
 	};
 
 	/** A plain box filling Box, its axis along Along (side faces only: the ends sit on surfaces). */
-	void MakeBox(const FBox& Box, int32 Along, FRawMesh& Out)
+	void MakeBox(const FBox& Box, int32 Along, FRMBeamRawMesh& Out)
 	{
 		const int32 R = AcrossRight[Along];
 		const int32 U = AcrossUp[Along];
@@ -255,7 +255,7 @@ const FRMGameBeamMesh& ARMBuildableCurvedBeam::GetGameBeamMesh(TSubclassOf<ARMBu
 	auto AlongOf = [&](const FVector& V) { return Sign > 0.f ? V[F] - Box.Min[F] : Box.Max[F] - V[F]; };
 
 	// The mesh's vertices: copied in the editor (asset script), or read now if the game keeps them, or a box.
-	FRawMesh Raw;
+	FRMBeamRawMesh Raw;
 	if (CDO && CDO->mBakedVertices.Num() > 0 && CDO->mBakedTriangles.Num() > 0
 		&& CDO->mBakedNormals.Num() == CDO->mBakedVertices.Num() && CDO->mBakedUVs.Num() == CDO->mBakedVertices.Num())
 	{
@@ -278,7 +278,7 @@ const FRMGameBeamMesh& ARMBuildableCurvedBeam::GetGameBeamMesh(TSubclassOf<ARMBu
 	}
 
 	// Ring (side faces) and caps from the raw mesh. Every side vertex must be at one end or the other.
-	auto Extract = [&](const FRawMesh& M) -> bool
+	auto Extract = [&](const FRMBeamRawMesh& M) -> bool
 	{
 		Out.Ring.Reset();
 		Out.SideTris.Reset();
@@ -398,7 +398,7 @@ const FRMGameBeamMesh& ARMBuildableCurvedBeam::GetGameBeamMesh(TSubclassOf<ARMBu
 		{
 			UE_LOG(LogRoadMaker, Warning, TEXT("Curved beam: the mesh's shape (%s, %d vertices) can't be swept, using a plain box"), *Out.Source, Raw.Verts.Num());
 		}
-		FRawMesh BoxMesh;
+		FRMBeamRawMesh BoxMesh;
 		MakeBox(Box, F, BoxMesh);
 		Out.Source = TEXT("plain box");
 		Extract(BoxMesh);
