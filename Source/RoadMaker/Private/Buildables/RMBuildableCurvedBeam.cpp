@@ -314,6 +314,78 @@ namespace
 	}
 }
 
+namespace
+{
+	/**
+	 * The game's SM_BeamPainted_01 (LOD 0), read back from the graphics card in game (2026-12-08): used when reading it
+	 * back fails (or on a dedicated server, for the collision). Per vertex: position, normal, tangent, UV.
+	 */
+	constexpr float PaintedBeamVerts[44][11] = {
+		{ -50.f, 38.61f, 400.f, 0.f, 0.f, 1.f, 0.f, 1.f, 0.f, 0.7979f, 0.45f },
+		{ -38.61f, -50.f, 400.f, 0.f, 0.f, 1.f, 0.f, 1.f, 0.f, 0.5986f, 0.4243f },
+		{ -50.f, -38.61f, 400.f, 0.f, 0.f, 1.f, 0.f, 1.f, 0.f, 0.624f, 0.45f },
+		{ -38.62f, 50.f, 400.f, 0.f, 0.f, 1.f, 0.f, 1.f, 0.f, 0.8232f, 0.4243f },
+		{ -38.61f, -50.f, 400.f, 0.f, 0.f, 1.f, 0.f, 1.f, 0.f, 0.5986f, 0.4243f },
+		{ 38.61f, 50.f, 400.f, 0.f, 0.f, 1.f, 0.f, 1.f, 0.f, 0.8232f, 0.2507f },
+		{ 38.62f, -50.f, 400.f, 0.f, 0.f, 1.f, 0.f, 1.f, 0.f, 0.5986f, 0.2507f },
+		{ 50.f, -38.61f, 400.f, 0.f, 0.f, 1.f, 0.f, 1.f, 0.f, 0.624f, 0.2253f },
+		{ 50.f, 38.61f, 400.f, 0.f, 0.f, 1.f, 0.f, 1.f, 0.f, 0.7979f, 0.2253f },
+		{ -38.61f, -50.f, 400.f, -0.709f, -0.709f, 0.f, -0.709f, 0.709f, 0.f, 0.0094f, 0.0922f },
+		{ -38.62f, -50.f, 0.f, -0.709f, -0.709f, 0.f, -0.709f, 0.709f, 0.f, 0.0094f, 0.9902f },
+		{ -50.f, -38.61f, 400.f, -0.992f, -0.126f, 0.f, -0.126f, 0.992f, 0.f, 0.0456f, 0.0922f },
+		{ -50.f, -38.62f, 0.f, -0.992f, -0.126f, 0.f, -0.126f, 0.992f, 0.f, 0.0456f, 0.9902f },
+		{ -50.f, 38.61f, 400.f, -1.f, 0.f, 0.f, 0.f, 1.f, 0.f, 0.219f, 0.0922f },
+		{ -50.f, 38.61f, 0.f, -1.f, 0.f, 0.f, 0.f, 1.f, 0.f, 0.219f, 0.9902f },
+		{ -50.f, -38.61f, 400.f, -0.992f, -0.126f, 0.f, -0.126f, 0.992f, 0.f, 0.0456f, 0.0922f },
+		{ -50.f, 38.61f, 400.f, -0.709f, 0.709f, 0.f, 0.709f, 0.709f, 0.f, 1.0088f, 0.0922f },
+		{ -50.f, 38.61f, 0.f, -0.709f, 0.709f, 0.f, 0.709f, 0.709f, 0.f, 1.0088f, 0.9902f },
+		{ -38.62f, 50.f, 400.f, -0.126f, 0.992f, 0.f, 0.992f, 0.126f, 0.f, 1.0449f, 0.0922f },
+		{ -38.62f, 50.f, 0.f, -0.126f, 0.992f, 0.f, 0.992f, 0.126f, 0.f, 1.0449f, 0.9902f },
+		{ 38.61f, 50.f, 400.f, 0.f, 1.f, 0.f, 1.f, 0.f, 0.f, 1.2188f, 0.0922f },
+		{ 38.61f, 50.f, 0.f, 0.f, 1.f, 0.f, 1.f, 0.f, 0.f, 1.2188f, 0.9902f },
+		{ -38.62f, 50.f, 400.f, -0.126f, 0.992f, 0.f, 0.992f, 0.126f, 0.f, 1.0449f, 0.0922f },
+		{ 50.f, -38.61f, 400.f, 0.709f, -0.709f, 0.f, -0.709f, -0.709f, 0.f, 1.0088f, 0.0922f },
+		{ 50.f, -38.62f, -0.f, 0.709f, -0.709f, 0.f, -0.709f, -0.709f, 0.f, 1.0088f, 0.9902f },
+		{ 38.62f, -50.f, 400.f, 0.126f, -0.992f, 0.f, -0.992f, -0.126f, 0.f, 1.0449f, 0.0922f },
+		{ 38.62f, -50.f, -0.f, 0.126f, -0.992f, 0.f, -0.992f, -0.126f, 0.f, 1.0449f, 0.9902f },
+		{ -38.61f, -50.f, 400.f, 0.f, -1.f, 0.f, -1.f, 0.f, 0.f, 1.2188f, 0.0922f },
+		{ -38.62f, -50.f, 0.f, 0.f, -1.f, 0.f, -1.f, 0.f, 0.f, 1.2188f, 0.9902f },
+		{ 38.62f, -50.f, 400.f, 0.126f, -0.992f, 0.f, -0.992f, -0.126f, 0.f, 1.0449f, 0.0922f },
+		{ 38.61f, 50.f, 400.f, 0.709f, 0.709f, 0.f, 0.709f, -0.709f, 0.f, 1.0088f, 0.0922f },
+		{ 38.61f, 50.f, 0.f, 0.709f, 0.709f, 0.f, 0.709f, -0.709f, 0.f, 1.0088f, 0.9902f },
+		{ 50.f, 38.61f, 400.f, 0.992f, 0.126f, 0.f, 0.126f, -0.992f, 0.f, 1.0449f, 0.0922f },
+		{ 50.f, 38.61f, 0.f, 0.992f, 0.126f, 0.f, 0.126f, -0.992f, 0.f, 1.0449f, 0.9902f },
+		{ 50.f, -38.61f, 400.f, 1.f, 0.f, 0.f, 0.f, -1.f, 0.f, 1.2188f, 0.0922f },
+		{ 50.f, -38.62f, -0.f, 1.f, 0.f, 0.f, 0.f, -1.f, 0.f, 1.2188f, 0.9902f },
+		{ 38.61f, 50.f, 0.f, 0.f, 0.f, -1.f, 0.f, 1.f, 0.f, 1.8232f, 0.2507f },
+		{ 50.f, -38.62f, -0.f, 0.f, 0.f, -1.f, 0.f, 1.f, 0.f, 1.624f, 0.2253f },
+		{ 50.f, 38.61f, 0.f, 0.f, 0.f, -1.f, 0.f, 1.f, 0.f, 1.7979f, 0.2253f },
+		{ 38.62f, -50.f, -0.f, 0.f, 0.f, -1.f, 0.f, 1.f, 0.f, 1.5986f, 0.2507f },
+		{ -38.62f, -50.f, 0.f, 0.f, 0.f, -1.f, 0.f, 1.f, 0.f, 1.5986f, 0.4243f },
+		{ -38.62f, 50.f, 0.f, 0.f, 0.f, -1.f, 0.f, 1.f, 0.f, 1.8232f, 0.4243f },
+		{ -50.f, 38.61f, 0.f, 0.f, 0.f, -1.f, 0.f, 1.f, 0.f, 1.7979f, 0.45f },
+		{ -50.f, -38.62f, 0.f, 0.f, 0.f, -1.f, 0.f, 1.f, 0.f, 1.624f, 0.45f },
+	};
+	constexpr int32 PaintedBeamTris[84] = { 0, 1, 2, 3, 4, 0, 5, 4, 3, 4, 5, 6, 6, 5, 7, 7, 5, 8, 9, 10, 11, 11, 10, 12, 13, 12, 14, 15, 12, 13, 16, 17, 18, 18, 17, 19, 20, 19, 21, 22, 19, 20, 23, 24, 25, 25, 24, 26, 27, 26, 28, 29, 26, 27, 30, 31, 32, 32, 31, 33, 32, 33, 34, 34, 33, 35, 36, 37, 38, 36, 39, 37, 36, 40, 39, 40, 36, 41, 40, 41, 42, 40, 42, 43 };
+
+	bool PaintedBeamFallback(const UStaticMesh* Mesh, FRMBeamRawMesh& Out)
+	{
+		if (!Mesh || !Mesh->GetName().Equals(TEXT("SM_BeamPainted_01")))
+		{
+			return false;
+		}
+		for (const float* V : PaintedBeamVerts)
+		{
+			Out.Verts.Add(FVector(V[0], V[1], V[2]));
+			Out.Normals.Add(FVector(V[3], V[4], V[5]));
+			Out.Tangents.Add(FVector(V[6], V[7], V[8]));
+			Out.UVs.Add(FVector2D(V[9], V[10]));
+		}
+		Out.Tris.Append(PaintedBeamTris, UE_ARRAY_COUNT(PaintedBeamTris));
+		return true;
+	}
+}
+
 const FRMGameBeamMesh& ARMBuildableCurvedBeam::GetGameBeamMesh(TSubclassOf<ARMBuildableCurvedBeam> BeamClass)
 {
 	static TMap<UClass*, FRMGameBeamMesh> Cache;
@@ -412,6 +484,10 @@ const FRMGameBeamMesh& ARMBuildableCurvedBeam::GetGameBeamMesh(TSubclassOf<ARMBu
 	else if (ReadMeshFromGPU(Mesh, Raw))
 	{
 		Out.Source = TEXT("read back from the graphics card");
+	}
+	else if (PaintedBeamFallback(Mesh, Raw))
+	{
+		Out.Source = TEXT("copy kept in the mod");
 	}
 
 	// Ring (side faces) and caps from the raw mesh. Every side vertex must be at one end or the other.
@@ -547,6 +623,7 @@ const FRMGameBeamMesh& ARMBuildableCurvedBeam::GetGameBeamMesh(TSubclassOf<ARMBu
 		Half.Y = FMath::Max(Half.Y, FMath::Abs(E.Pos.Y));
 	}
 	Out.HalfSection = Half;
+	Out.TileLength = L;
 
 	UE_LOG(LogRoadMaker, Log, TEXT("Curved beam: %s (%s), material %s: along mesh axis %d (%s), turned %.0f deg, %.0f x %.0f cm, %d ring vertices, %d side and %d + %d cap triangles"),
 		*Mesh->GetPathName(), *Out.Source, *GetPathNameSafe(Out.Material), F, Sign > 0.f ? TEXT("+") : TEXT("-"),
@@ -565,23 +642,68 @@ void ARMBuildableCurvedBeam::BuildMesh(const FRMGameBeamMesh& Beam, const TArray
 	{
 		return;
 	}
+	// Whole pieces of the game mesh (each piece's texture is one band of the texture, not a repeating one): the
+	// beam's length split into pieces of about the mesh's length, the texture starting over at each piece (a ring
+	// twice at each joint: the end of one piece and the start of the next), as the game's own beam repeats its mesh.
+	const float Length = Frames.Last().Dist;
+	const int32 Pieces = FMath::Max(1, FMath::RoundToInt(Length / FMath::Max(Beam.TileLength, 1.f)));
+	const float Piece = Length / Pieces;
+	const float UVScale = Beam.TileLength / FMath::Max(Piece, 1.f);
+
+	struct FRow
+	{
+		FRMFrame Frame;
+		float Local;   // cm into its piece
+		bool bJoined;  // triangles to the row before
+	};
+	TArray<FRow> Rows;
+	Rows.Reserve(Frames.Num() + Pieces * 2);
+	Rows.Add({ Frames[0], 0.f, false });
+	int32 NextJoint = 1;
+	for (int32 I = 1; I < Frames.Num(); ++I)
+	{
+		const FRMFrame& A = Frames[I - 1];
+		const FRMFrame& B = Frames[I];
+		while (NextJoint < Pieces && Piece * NextJoint < B.Dist - 0.5f)
+		{
+			const float D = Piece * NextJoint;
+			const float T = FMath::Clamp((D - A.Dist) / FMath::Max(B.Dist - A.Dist, 0.01f), 0.f, 1.f);
+			FRMFrame J;
+			J.Pos = FMath::Lerp(A.Pos, B.Pos, T);
+			J.Fwd = FMath::Lerp(A.Fwd, B.Fwd, T).GetSafeNormal();
+			J.Up = SquareTo(FMath::Lerp(A.Up, B.Up, T), J.Fwd, A.Up);
+			J.Right = FVector::CrossProduct(J.Up, J.Fwd).GetSafeNormal();
+			J.Dist = D;
+			Rows.Add({ J, Piece, true });
+			Rows.Add({ J, 0.f, false });
+			++NextJoint;
+		}
+		const float PieceStart = Piece * (NextJoint - 1);
+		Rows.Add({ B, FMath::Clamp(B.Dist - PieceStart, 0.f, Piece), true });
+	}
+
 	const int32 RingNum = Beam.Ring.Num();
 	const int32 First = Out.Vertices.Num();
-	for (const FRMFrame& Fr : Frames)
+	for (const FRow& Row : Rows)
 	{
+		const FRMFrame& Fr = Row.Frame;
 		for (const FRMGameBeamMesh::FRingVert& E : Beam.Ring)
 		{
 			const FVector P = Fr.Pos + Fr.Right * E.Pos.X + Fr.Up * E.Pos.Y;
 			const FVector N = (Fr.Right * E.Normal.X + Fr.Up * E.Normal.Y).GetSafeNormal();
 			const FVector T = Fr.Right * E.Tangent.X + Fr.Up * E.Tangent.Y + Fr.Fwd * E.Tangent.Z;
-			Out.AddVertex(P, N, E.UV + E.UVPerCm * Fr.Dist, T);
+			Out.AddVertex(P, N, E.UV + E.UVPerCm * (Row.Local * UVScale), T);
 		}
 	}
-	for (int32 I = 0; I + 1 < Frames.Num(); ++I)
+	for (int32 I = 1; I < Rows.Num(); ++I)
 	{
+		if (!Rows[I].bJoined)
+		{
+			continue;
+		}
 		for (const FIntPoint& V : Beam.SideTris)
 		{
-			Out.Triangles.Add(First + (I + V.Y) * RingNum + V.X);
+			Out.Triangles.Add(First + (I - 1 + V.Y) * RingNum + V.X);
 		}
 	}
 	auto AddCap = [&](const TArray<int32>& Tris, const FRMFrame& Fr, const FVector& N)

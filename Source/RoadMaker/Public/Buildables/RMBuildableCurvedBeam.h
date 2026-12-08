@@ -38,6 +38,8 @@ struct ROADMAKER_API FRMGameBeamMesh
 	TArray<FCapVert> CapVerts;
 	TArray<int32> StartCapTris;
 	TArray<int32> EndCapTris;
+	/** Length of one piece of the game mesh (cm): its texture covers one piece, so it starts over every piece. */
+	float TileLength = 400.f;
 	/** Half the beam's thickness across (cm): (right, up). */
 	FVector2D HalfSection = FVector2D(50.f, 50.f);
 	FString Source;

@@ -131,6 +131,11 @@ quadratic Bezier; twisted if the ends are turned differently, but one twist only
   game mesh's first section is read back from the graphics card once (vertex, tangent, UV and index buffers; LOD in
   memory; not on a dedicated server, where only collision matters) and the whole mesh is written to the log, so it can
   be copied into the mod if reading back fails anywhere. Length limit raised to 300 m.
+- Third test (2026-12-08): read back works (the beam has the game's shape and texture), but bands of other texture
+  every ~3.6 m: one 4 m piece of the game mesh uses only V 0.09 to 0.99 of its texture (a band, not a repeating
+  texture), and V ran on past it. Now the beam is split into whole pieces of about 4 m (squeezed to fit) and the
+  texture starts over at each (a doubled ring at each joint), as the game repeats its mesh. The mesh read back is also
+  kept in the mod (`PaintedBeamVerts`), used if reading back fails and on dedicated servers.
 - Curve: a cubic Bezier now (a quadratic can't leave both ends square to their surfaces): handles along the two end
   directions, sized like a circular arc's ((4/3) tan(turn/4) x radius: a third of the distance when straight, two
   thirds for a half turn), so floor to floor is nearly a half circle and both end faces lie flat. Saved: end, two
