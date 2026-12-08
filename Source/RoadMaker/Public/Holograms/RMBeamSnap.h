@@ -6,6 +6,7 @@
 //  - Road ends and intersection mouths: across the end face every 1 m from the centre, half way down the slab.
 //  - Fence walls: like wall attachments (free along the wall, every 1 m in height); the tunnel's arch and the sign
 //    gantry: their wall attachment points.
+//  - The game's beam support: its one point, the middle of its top (the face beams go on).
 //  - Other game buildings: a 1 m grid in their own axes (cell centres from their origin).
 #pragma once
 
@@ -30,6 +31,9 @@ namespace RMBeamSnap
 {
 	/** A snap point for the aim, false if there is none (the beam end then goes where the aim is). */
 	ROADMAKER_API bool Find(UWorld* World, const FHitResult& Hit, FRMBeamSnap& Out);
+
+	/** The game building aimed at (an actor, or a lightweight foundation / wall / beam...): its class and transform. */
+	ROADMAKER_API bool ResolveBuilding(UWorld* World, const FHitResult& Hit, UClass*& OutClass, FTransform& OutTransform);
 
 	/** Of Up turned in quarter turns about Normal, the one nearest Want. */
 	ROADMAKER_API FVector NearestQuarter(const FVector& Up, const FVector& Normal, const FVector& Want);

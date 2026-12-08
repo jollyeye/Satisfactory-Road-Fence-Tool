@@ -60,6 +60,9 @@ public:
 	/** Server, before the beam finishes spawning: the shape in actor space (see the file comment). */
 	void SetShape(const FVector& End, const FVector& Control1, const FVector& Control2, const FVector& EndUp);
 
+	/** Frames along the beam's centre line, world space (about every Step cm). */
+	void GetWorldFrames(TArray<FRMFrame>& Out, float Step = 25.f) const;
+
 	/** The beam's two end faces, world space: centre, direction out of the beam, up (0 the base, 1 the end). */
 	void GetWorldEnd(int32 Which, FVector& OutCentre, FVector& OutOut, FVector& OutUp) const;
 

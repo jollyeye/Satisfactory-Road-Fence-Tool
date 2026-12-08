@@ -152,6 +152,13 @@ quadratic Bezier; twisted if the ends are turned differently, but one twist only
   the base (or the end), the nudge keys move it along the surface by its own turn (forward along its up, sideways to its
   right), up / down move it out of or into the surface; scroll still turns it while locked. Clicking the base unlocks
   so the end follows the aim again (H again to nudge the end).
+- 2026-12-08: snaps to walls now. Asked next, built: the game's beams start on a curved beam's end faces (either end;
+  the beam hook tries `FindCurvedBeamEnd` before the wall faces: straight on from the end, its up kept, scroll turns);
+  the curved beam snaps to the game's beam support (one point, the middle of its top: its Z out of the face it stands
+  on); the game's beam connectors (single and double) go on a curved beam's centre line where the aim is nearest
+  (frames every 25 cm), turned with the curve; how a connector sits relative to a beam is learnt from the game's own
+  placement on a game beam (`GConnectorOnBeam`, logged "Beam connector ... on a game beam"), until then X along the
+  beam; scroll turns it about the beam.
 - Curve: a cubic Bezier now (a quadratic can't leave both ends square to their surfaces): handles along the two end
   directions, sized like a circular arc's ((4/3) tan(turn/4) x radius: a third of the distance when straight, two
   thirds for a half turn), so floor to floor is nearly a half circle and both end faces lie flat. Saved: end, two

@@ -37,8 +37,7 @@ namespace RMBeamSnapDetail
 		return (FMath::FloorToFloat(C / BeamSnapGrid) + 0.5f) * BeamSnapGrid;
 	}
 
-	/** The game building aimed at (an actor, or a lightweight foundation / wall / beam): its class and transform. */
-	bool ResolveBuilding(UWorld* World, const FHitResult& Hit, UClass*& OutClass, FTransform& OutTransform)
+	bool ResolveBuildingImpl(UWorld* World, const FHitResult& Hit, UClass*& OutClass, FTransform& OutTransform)
 	{
 		if (AFGBuildable* Buildable = Cast<AFGBuildable>(Hit.GetActor()))
 		{
@@ -177,6 +176,22 @@ namespace RMBeamSnapDetail
 		FVector LocalUp = Axis == 2 ? FVector::ForwardVector : FVector::UpVector;
 		bool bExact = false;
 		const UObject* CDO = Class->GetDefaultObject();
+		const FString ClassName = Class->GetName();
+		if (ClassName.Contains(TEXT("Beam")) && ClassName.Contains(TEXT("Support")))
+		{
+			// The beam support: one point, the middle of its top (its Z is out of the face it stands on, its origin on
+			// that face; the beams go on its top). Its sides: as aimed.
+			if (Axis != 2 || N.Z < 0.f)
+			{
+				return false;
+			}
+			Out.Location = T.TransformPosition(FVector(0.f, 0.f, P.Z));
+			Out.Normal = T.TransformVectorNoScale(FVector::UpVector).GetSafeNormal();
+			Out.Up = T.TransformVectorNoScale(FVector::ForwardVector).GetSafeNormal();
+			Out.bExactUp = false;
+			Out.What = TEXT("beam support");
+			return true;
+		}
 		if (const AFGBuildableFoundation* Foundation = Cast<AFGBuildableFoundation>(CDO))
 		{
 			// Origin half way up, centred: X the depth, Y the width.
@@ -243,6 +258,11 @@ namespace RMBeamSnapDetail
 	}
 }
 
+bool RMBeamSnap::ResolveBuilding(UWorld* World, const FHitResult& Hit, UClass*& OutClass, FTransform& OutTransform)
+{
+	return RMBeamSnapDetail::ResolveBuildingImpl(World, Hit, OutClass, OutTransform);
+}
+
 FVector RMBeamSnap::NearestQuarter(const FVector& Up, const FVector& Normal, const FVector& Want)
 {
 	FVector Best = Up;
@@ -303,5 +323,5 @@ bool RMBeamSnap::Find(UWorld* World, const FHitResult& Hit, FRMBeamSnap& Out)
 	}
 	UClass* Class = nullptr;
 	FTransform T;
-	return RMBeamSnapDetail::ResolveBuilding(World, Hit, Class, T) && Class && RMBeamSnapDetail::SnapBuilding(Class, T, Hit, Out);
+	return RMBeamSnap::ResolveBuilding(World, Hit, Class, T) && Class && RMBeamSnapDetail::SnapBuilding(Class, T, Hit, Out);
 }
