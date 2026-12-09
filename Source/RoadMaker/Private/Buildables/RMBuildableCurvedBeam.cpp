@@ -1058,17 +1058,48 @@ const FRMGameBeamMesh& ARMBuildableCurvedBeam::GetGameBeamMesh(TSubclassOf<ARMBu
 
 	if (!Extract(Raw))
 	{
-		if (Raw.Verts.Num() > 0)
+		if (Raw.Verts.Num() > 0 && Raw.Tris.Num() >= 3 && Raw.Normals.Num() == Raw.Verts.Num() && Raw.UVs.Num() == Raw.Verts.Num())
 		{
-			UE_LOG(LogRoadMaker, Warning, TEXT("Curved beam: the mesh's shape (%s, %d vertices) can't be swept, using a plain box"), *Out.Source, Raw.Verts.Num());
+			// Its shape changes along a piece: bent piece by piece, every point (BuildMesh).
+			for (int32 V = 0; V < Raw.Verts.Num(); ++V)
+			{
+				FRMGameBeamMesh::FTileVert TV;
+				TV.Pos = AcrossPos(Raw.Verts[V]);
+				TV.Along = AlongOf(Raw.Verts[V]);
+				const FVector& N = Raw.Normals[V];
+				const FVector2D NA = Turn(N[R] * Mirror, N[U]);
+				TV.Normal = FVector(NA.X, NA.Y, N[F] * Sign).GetSafeNormal();
+				const FVector Tn = Raw.Tangents.IsValidIndex(V) ? Raw.Tangents[V] : FVector::ZeroVector;
+				const FVector2D TA = Turn(Tn[R] * Mirror, Tn[U]);
+				TV.Tangent = Tn.IsNearlyZero() ? FVector(0, 0, 1) : FVector(TA.X, TA.Y, Tn[F] * Sign).GetSafeNormal();
+				TV.UV = Raw.UVs[V];
+				Out.TileVerts.Add(TV);
+			}
+			for (int32 T : Raw.Tris)
+			{
+				Out.TileTris.Add(T);
+			}
+			Out.Source += TEXT(", bent piece by piece");
 		}
-		FRMBeamRawMesh BoxMesh;
-		MakeBox(Box, F, BoxMesh);
-		Out.Source = TEXT("plain box");
-		Extract(BoxMesh);
+		else
+		{
+			if (Raw.Verts.Num() > 0)
+			{
+				UE_LOG(LogRoadMaker, Warning, TEXT("Curved beam: the mesh's shape (%s, %d vertices) can't be used, using a plain box"), *Out.Source, Raw.Verts.Num());
+			}
+			FRMBeamRawMesh BoxMesh;
+			MakeBox(Box, F, BoxMesh);
+			Out.Source = TEXT("plain box");
+			Extract(BoxMesh);
+		}
 	}
 	FVector2D Half(0.f, 0.f);
 	for (const FRMGameBeamMesh::FRingVert& E : Out.Ring)
+	{
+		Half.X = FMath::Max(Half.X, FMath::Abs(E.Pos.X));
+		Half.Y = FMath::Max(Half.Y, FMath::Abs(E.Pos.Y));
+	}
+	for (const FRMGameBeamMesh::FTileVert& E : Out.TileVerts)
 	{
 		Half.X = FMath::Max(Half.X, FMath::Abs(E.Pos.X));
 		Half.Y = FMath::Max(Half.Y, FMath::Abs(E.Pos.Y));
@@ -1137,6 +1168,15 @@ void ARMBuildableCurvedBeam::BuildFarMesh(const FRMGameBeamMesh& Beam, const TAr
 				UV = E.UV + E.UVPerCm * (Beam.TileLength * 0.5f);
 			}
 		}
+		for (const FRMGameBeamMesh::FTileVert& E : Beam.TileVerts)
+		{
+			const float D = FVector2D::DotProduct(FVector2D(E.Normal.X, E.Normal.Y), Dirs[Face]);
+			if (D > Best)
+			{
+				Best = D;
+				UV = E.UV;
+			}
+		}
 		const FVector2D A = Dirs[Face] * Half + FVector2D(-Dirs[Face].Y, Dirs[Face].X) * Half; // corners of the face
 		const FVector2D B = Dirs[Face] * Half - FVector2D(-Dirs[Face].Y, Dirs[Face].X) * Half;
 		const int32 First = Out.Vertices.Num();
@@ -1180,6 +1220,52 @@ void ARMBuildableCurvedBeam::BuildMesh(const FRMGameBeamMesh& Beam, const TArray
 {
 	if (!Beam.IsValid() || InFrames.Num() < 2)
 	{
+		return;
+	}
+	if (Beam.IsTiled() && Beam.Ring.Num() < 3)
+	{
+		// Every piece of the game mesh bent along the curve point by point: each point goes to the frame at its
+		// distance (its place along its piece, the pieces squeezed to fit the length), across by the frame's axes.
+		const float Length = InFrames.Last().Dist;
+		const int32 Pieces = FMath::Max(1, FMath::RoundToInt(Length / FMath::Max(Beam.TileLength, 1.f)));
+		const float Piece = Length / Pieces;
+		const float Scale = Piece / FMath::Max(Beam.TileLength, 1.f);
+		int32 Cursor = 0;
+		auto FrameAt = [&](float Dist, FVector& Pos, FVector& Fwd, FVector& Up, FVector& Right)
+		{
+			// Frames are in order and the points mostly come in order: walk from the last place, back if needed.
+			while (Cursor > 0 && InFrames[Cursor].Dist > Dist)
+			{
+				--Cursor;
+			}
+			while (Cursor < InFrames.Num() - 2 && InFrames[Cursor + 1].Dist < Dist)
+			{
+				++Cursor;
+			}
+			const FRMFrame& A = InFrames[Cursor];
+			const FRMFrame& B = InFrames[Cursor + 1];
+			const float T = FMath::Clamp((Dist - A.Dist) / FMath::Max(B.Dist - A.Dist, 0.01f), 0.f, 1.f);
+			Pos = FMath::Lerp(A.Pos, B.Pos, T);
+			Fwd = FMath::Lerp(A.Fwd, B.Fwd, T).GetSafeNormal();
+			Up = SquareTo(FMath::Lerp(A.Up, B.Up, T), Fwd, A.Up);
+			Right = FVector::CrossProduct(Up, Fwd).GetSafeNormal();
+		};
+		for (int32 K = 0; K < Pieces; ++K)
+		{
+			const int32 First = Out.Vertices.Num();
+			for (const FRMGameBeamMesh::FTileVert& V : Beam.TileVerts)
+			{
+				FVector Pos, Fwd, Up, Right;
+				FrameAt(FMath::Clamp(Piece * K + V.Along * Scale, 0.f, Length), Pos, Fwd, Up, Right);
+				const FVector N = (Right * V.Normal.X + Up * V.Normal.Y + Fwd * V.Normal.Z).GetSafeNormal();
+				const FVector Tg = Right * V.Tangent.X + Up * V.Tangent.Y + Fwd * V.Tangent.Z;
+				Out.AddVertex(Pos + Right * V.Pos.X + Up * V.Pos.Y, N, V.UV, Tg);
+			}
+			for (int32 T : Beam.TileTris)
+			{
+				Out.Triangles.Add(First + T);
+			}
+		}
 		return;
 	}
 	// Cross-sections only where the beam bends (3 degrees) or twists (5 degrees), else at least every 4 m; each 4 m

@@ -225,6 +225,11 @@ quadratic Bezier; twisted if the ends are turned differently, but one twist only
   snap point on each side every 1 m (the middle of each metre along the curve, the middle of the face), the piece's
   up the beam's up on its sides and along the beam on its top and underside, scroll in 45 degree steps
   (`FindCurvedBeamSide` in `FindWallFace`, `FWallFace::ScrollStep`); the game's beams start on those points too.
+- 2026-12-09: the Shelf Beam came out a plain box with a wrong texture: its mesh (`SM_Beam_05`, 1 m pieces, 100
+  vertices) has sunken panels, so its shape changes along a piece (points at 3.5 / 4.5 / 95.5 / 96.5 cm) and can't be
+  swept. Such meshes are now bent piece by piece: every point of each piece moved to the frame at its distance along the
+  curve (pieces squeezed to fit), across by the frame's axes (`FRMGameBeamMesh::TileVerts`); the far box and collision
+  take their size and colour from those points.
 - Curve: a cubic Bezier now (a quadratic can't leave both ends square to their surfaces): handles along the two end
   directions, sized like a circular arc's ((4/3) tan(turn/4) x radius: a third of the distance when straight, two
   thirds for a half turn), so floor to floor is nearly a half circle and both end faces lie flat. Saved: end, two
@@ -255,3 +260,8 @@ can be continued where another one stops, off the road too.
 The game's wall attachments (conveyor / pipe / power wall mounts, wall holes, signs, lights...) snap onto the Side
 Slopes tool's straight walls (90°) and onto the arch bridges' walls and pillars, like they do on fence walls and the
 tunnel.
+
+## Curved beams in Blueprint Road Mode (asked 2026-12-09, not started)
+Check what happens to curved beams inside a blueprint placed with Road Mode (the blueprint bent along a road): they are
+our own buildables (shape saved in actor space), so they may need the same treatment as other Road Maker pieces in
+Road Mode (bending their path with the layout, or at least keeping them whole and in place).

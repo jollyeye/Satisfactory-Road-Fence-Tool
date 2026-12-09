@@ -39,12 +39,28 @@ struct ROADMAKER_API FRMGameBeamMesh
 	TArray<FCapVert> CapVerts;
 	TArray<int32> StartCapTris;
 	TArray<int32> EndCapTris;
+	/**
+	 * Meshes whose shape changes along a piece (the Shelf Beam's sunken panels): not swept but every piece of the mesh
+	 * bent along the curve point by point. Beam space: (right, up) across, Along from the piece's start (cm).
+	 */
+	struct FTileVert
+	{
+		FVector2D Pos;
+		float Along = 0.f;
+		FVector Normal;  // (right, up, along)
+		FVector Tangent; // (right, up, along)
+		FVector2D UV;
+	};
+	TArray<FTileVert> TileVerts;
+	TArray<int32> TileTris;
+	bool IsTiled() const { return TileVerts.Num() >= 3 && TileTris.Num() >= 3; }
+
 	/** Length of one piece of the game mesh (cm): its texture covers one piece, so it starts over every piece. */
 	float TileLength = 400.f;
 	/** Half the beam's thickness across (cm): (right, up). */
 	FVector2D HalfSection = FVector2D(50.f, 50.f);
 	FString Source;
-	bool IsValid() const { return Ring.Num() >= 3 && SideTris.Num() >= 3; }
+	bool IsValid() const { return (Ring.Num() >= 3 && SideTris.Num() >= 3) || IsTiled(); }
 };
 
 UCLASS()
