@@ -3,8 +3,8 @@
 //    centred on the edges); aimed at a side under a single arch or an arch bridge: along that arch under the road.
 //  - Fence walls: along the wall's centre line, every 1 m in height.
 //  - Intersections: along the curb nearest the aim.
-// World space, points about 1 m apart, each with its up and right (Right x Up = along). At most the beam's longest
-// length, centred on the aim.
+// World space, points 1 m apart (further on long courses: at most 501 points, 2 m apart for 1 km), each with its up
+// and right (Right x Up = along). At most the beam's longest length (1 km), centred on the aim.
 #pragma once
 
 #include "CoreMinimal.h"

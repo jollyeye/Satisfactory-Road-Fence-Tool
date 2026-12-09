@@ -196,6 +196,10 @@ quadratic Bezier; twisted if the ends are turned differently, but one twist only
   `BuildMesh`, so the hologram too); beyond 60 m a plain box (frames every 10 degrees / 16 m), each face the colour of
   the beam's side facing that way (`BuildFarMesh`); collision: plain boxes on a hidden mesh (`mCollisionMesh`,
   `BuildCollision`), the detailed mesh has none.
+- 2026-12-09: crash building a beam (`UFGMaterialEffectComponent::InitializeMaterials`, null): the game's build effect
+  reads every mesh's materials and the new hidden collision mesh had none; it gets the beam's material now. Long roads:
+  the beam stopped at 300 m; now up to 1 km (the longest road), the course's points 1 m apart, further on long
+  courses (at most 501 points: 2 m apart for 1 km, so what is sent to the server stays small).
 - Curve: a cubic Bezier now (a quadratic can't leave both ends square to their surfaces): handles along the two end
   directions, sized like a circular arc's ((4/3) tan(turn/4) x radius: a third of the distance when straight, two
   thirds for a half turn), so floor to floor is nearly a half circle and both end faces lie flat. Saved: end, two

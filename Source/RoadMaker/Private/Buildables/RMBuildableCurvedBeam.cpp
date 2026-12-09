@@ -4,6 +4,7 @@
 #include "KismetProceduralMeshLibrary.h"
 #include "ProceduralMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "Materials/Material.h"
 #include "Net/UnrealNetwork.h"
 #include "StaticMeshResources.h"
 #include "RenderingThread.h"
@@ -935,6 +936,10 @@ void ARMBuildableCurvedBeam::RebuildMesh()
 	BuildCollision(Beam, Frames, Boxes);
 	mCollisionMesh->ClearAllMeshSections();
 	Boxes.ApplyToSection(mCollisionMesh, 0, true);
+	// A material on it even though it's hidden: the game's build effect reads every mesh's materials and crashed on
+	// an empty one (UFGMaterialEffectComponent::InitializeMaterials).
+	UMaterialInterface* CollisionMaterial = Beam.Material ? Beam.Material : mMesh->GetMaterial(0);
+	mCollisionMesh->SetMaterial(0, CollisionMaterial ? CollisionMaterial : UMaterial::GetDefaultMaterial(MD_Surface));
 	mCollisionMesh->SetCollisionProfileName(mMesh->GetCollisionProfileName());
 	mCollisionMesh->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
 }

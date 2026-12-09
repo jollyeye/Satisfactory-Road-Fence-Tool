@@ -7,7 +7,19 @@
 
 namespace RMBeamFollowDetail
 {
-	constexpr float PointStep = 100.f;   // course points 1 m apart
+	constexpr float PointStep = 100.f;   // grid across and up (1 m)
+	constexpr int32 MaxPoints = 501;     // course points at most (sent to the server with the beam)
+
+	/** Course points 1 m apart, further apart on long courses (at most MaxPoints: 1 km, 2 m apart). */
+	float StepFor(float Length)
+	{
+		return FMath::Max(PointStep, Length / (MaxPoints - 1));
+	}
+
+	int32 MaxCountFor(float MaxLength, float Step)
+	{
+		return FMath::Max(2, FMath::FloorToInt(MaxLength / Step) + 1);
+	}
 
 	/** Keeps at most MaxCount points of [First, Last], centred on Aim. */
 	void Window(int32& First, int32& Last, int32 Aim, int32 MaxCount)
@@ -37,10 +49,12 @@ namespace RMBeamFollowDetail
 		return Best;
 	}
 
-	bool FollowRoad(ARMBuildableRoad* Road, const FHitResult& Hit, int32 MaxCount, FRMBeamCourse& Out)
+	bool FollowRoad(ARMBuildableRoad* Road, const FHitResult& Hit, float MaxLength, FRMBeamCourse& Out)
 	{
+		const float Step = StepFor(FMath::Min(Road->GetLength(), MaxLength));
+		const int32 MaxCount = MaxCountFor(MaxLength, Step);
 		TArray<FRMFrame> Frames;
-		Road->GetWorldFrames(Frames, PointStep);
+		Road->GetWorldFrames(Frames, Step);
 		if (Frames.Num() < 2)
 		{
 			return false;
@@ -110,13 +124,13 @@ namespace RMBeamFollowDetail
 			}
 			const FVector2D ArchSpan = Span; // the whole arch (the formula), before the length limit
 			// Kept within the beam's longest length, centred on the aim.
-			const float MaxLen = (MaxCount - 1) * PointStep;
+			const float MaxLen = MaxLength;
 			if (Span.Y - Span.X > MaxLen)
 			{
 				const float From = FMath::Clamp(AimDist - MaxLen * 0.5f, Span.X, Span.Y - MaxLen);
 				Span = FVector2D(From, From + MaxLen);
 			}
-			const int32 Pieces = FMath::Max(1, FMath::CeilToInt((Span.Y - Span.X) / PointStep));
+			const int32 Pieces = FMath::Max(1, FMath::CeilToInt((Span.Y - Span.X) / StepFor(Span.Y - Span.X)));
 			for (int32 I = 0; I <= Pieces; ++I)
 			{
 				const float D = FMath::Lerp(Span.X, Span.Y, static_cast<float>(I) / Pieces);
@@ -145,10 +159,12 @@ namespace RMBeamFollowDetail
 		return Out.IsValid();
 	}
 
-	bool FollowFenceWall(ARMBuildableFence* Wall, const FHitResult& Hit, int32 MaxCount, FRMBeamCourse& Out)
+	bool FollowFenceWall(ARMBuildableFence* Wall, const FHitResult& Hit, float MaxLength, FRMBeamCourse& Out)
 	{
+		const float Step = StepFor(FMath::Min(Wall->GetLength(), MaxLength));
+		const int32 MaxCount = MaxCountFor(MaxLength, Step);
 		TArray<FRMFrame> Frames;
-		Wall->GetWorldFrames(Frames, PointStep);
+		Wall->GetWorldFrames(Frames, Step);
 		if (Frames.Num() < 2)
 		{
 			return false;
@@ -169,7 +185,7 @@ namespace RMBeamFollowDetail
 		return Out.IsValid();
 	}
 
-	bool FollowCurb(ARMBuildableIntersection* X, const FHitResult& Hit, int32 MaxCount, FRMBeamCourse& Out)
+	bool FollowCurb(ARMBuildableIntersection* X, const FHitResult& Hit, float MaxLength, FRMBeamCourse& Out)
 	{
 		TArray<TArray<FVector>> Curbs;
 		X->GetWorldCurbs(Curbs);
@@ -214,6 +230,7 @@ namespace RMBeamFollowDetail
 		{
 			Line.Add(Best->Last());
 		}
+		const int32 MaxCount = MaxCountFor(MaxLength, PointStep);
 		if (Line.Num() > MaxCount)
 		{
 			Line.SetNum(MaxCount);
@@ -233,19 +250,18 @@ bool RMBeamFollow::Find(UWorld* World, const FHitResult& InHit, float MaxLength,
 {
 	Out = FRMBeamCourse();
 	const FHitResult Hit = RMRoadUtils::ThroughMarking(InHit); // a lane marking: its road
-	const int32 MaxCount = FMath::Max(2, FMath::FloorToInt(MaxLength / RMBeamFollowDetail::PointStep) + 1);
 	AActor* Actor = Hit.GetActor();
 	if (ARMBuildableRoad* Road = Cast<ARMBuildableRoad>(Actor))
 	{
-		return RMBeamFollowDetail::FollowRoad(Road, Hit, MaxCount, Out);
+		return RMBeamFollowDetail::FollowRoad(Road, Hit, MaxLength, Out);
 	}
 	if (ARMBuildableFence* Fence = Cast<ARMBuildableFence>(Actor))
 	{
-		return Fence->IsWall() && RMBeamFollowDetail::FollowFenceWall(Fence, Hit, MaxCount, Out);
+		return Fence->IsWall() && RMBeamFollowDetail::FollowFenceWall(Fence, Hit, MaxLength, Out);
 	}
 	if (ARMBuildableIntersection* X = Cast<ARMBuildableIntersection>(Actor))
 	{
-		return RMBeamFollowDetail::FollowCurb(X, Hit, MaxCount, Out);
+		return RMBeamFollowDetail::FollowCurb(X, Hit, MaxLength, Out);
 	}
 	return false;
 }
