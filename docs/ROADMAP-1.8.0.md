@@ -219,6 +219,12 @@ quadratic Bezier; twisted if the ends are turned differently, but one twist only
   the first run; a mesh with rings in the middle of its length can't be swept: then a box, logged). Follow the Curve
   also follows tunnels: through the attachment point nearest the aim (every eighth of the arch, inside or outside), the
   beam's centre on the face, its up out of it (`ARMBuildableTunnel::GetFollowCourse`).
+- 2026-12-09: all tested OK. Added **Curved Shelf Beam** (`Build_Beam_Shelf`). Follow the Curve at a tunnel's end
+  (aimed at its cut face): the arch there, foot to foot, the beam's centre on the middle of the shell on the end face,
+  its up out of it (`GetEndArchCourse`). Wall attachments and signs on curved beams, like on the game's beams: one
+  snap point on each side every 1 m (the middle of each metre along the curve, the middle of the face), the piece's
+  up the beam's up on its sides and along the beam on its top and underside, scroll in 45 degree steps
+  (`FindCurvedBeamSide` in `FindWallFace`, `FWallFace::ScrollStep`); the game's beams start on those points too.
 - Curve: a cubic Bezier now (a quadratic can't leave both ends square to their surfaces): handles along the two end
   directions, sized like a circular arc's ((4/3) tan(turn/4) x radius: a third of the distance when straight, two
   thirds for a half turn), so floor to floor is nearly a half circle and both end faces lie flat. Saved: end, two

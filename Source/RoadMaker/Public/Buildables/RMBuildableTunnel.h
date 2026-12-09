@@ -72,6 +72,11 @@ public:
 	bool GetFollowCourse(const FVector& WorldHit, const FVector& ImpactNormal, float Step, TArray<FVector>& OutPoints,
 		TArray<FVector>& OutUps) const;
 
+	/** Follow the Curve at an end of the tunnel (aimed at its cut face): the arch, foot to foot, along the middle of the
+	 *  shell on the end face, about every Step cm, world space; the beam's up out of the end face. */
+	bool GetEndArchCourse(const FVector& WorldHit, const FVector& ImpactNormal, float Step, TArray<FVector>& OutPoints,
+		TArray<FVector>& OutUps) const;
+
 	/** The tunnel's direction (level) at the cross-section nearest a world point: ceiling lights hang along it. */
 	FVector GetDirectionAt(const FVector& World) const;
 

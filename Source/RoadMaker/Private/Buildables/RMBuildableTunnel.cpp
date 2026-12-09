@@ -276,6 +276,41 @@ FVector ARMBuildableTunnel::GetDirectionAt(const FVector& World) const
 	return Level.IsNearlyZero() ? GetActorForwardVector() : Level.GetSafeNormal();
 }
 
+bool ARMBuildableTunnel::GetEndArchCourse(const FVector& WorldHit, const FVector& ImpactNormal, float Step, TArray<FVector>& OutPoints,
+	TArray<FVector>& OutUps) const
+{
+	const int32 N = FMath::Min(mLeft.Num(), mRight.Num());
+	if (N < 2)
+	{
+		return false;
+	}
+	const FTransform& T = GetActorTransform();
+	const FVector P = T.InverseTransformPosition(WorldHit);
+	const FVector LocalNormal = T.InverseTransformVectorNoScale(ImpactNormal).GetSafeNormal();
+	for (int32 End = 0; End < 2; ++End)
+	{
+		const int32 I = End == 0 ? 0 : N - 1;
+		const int32 J = End == 0 ? 1 : N - 2;
+		const FVector Mid = (mLeft[I] + mRight[I]) * 0.5f;
+		const FVector Out = (Mid - (mLeft[J] + mRight[J]) * 0.5f).GetSafeNormal(); // out of the tunnel at this end
+		// The cut face: the aim's normal along the tunnel, the aim on the end's plane (within half a metre).
+		if (FVector::DotProduct(LocalNormal, Out) < 0.7f || FMath::Abs(FVector::DotProduct(P - Mid, Out)) > 50.f)
+		{
+			continue;
+		}
+		const RMTunnelMesh::FSection S(mLeft[I], mRight[I], mArcDeg);
+		const int32 Pieces = FMath::Clamp(FMath::CeilToInt(S.ArcLength() / FMath::Max(Step, 10.f)), 2, 256);
+		for (int32 K = 0; K <= Pieces; ++K)
+		{
+			const float Phi = -S.Half + 2.f * S.Half * K / Pieces;
+			OutPoints.Add(T.TransformPosition(S.Point(Phi, 0.f)));
+			OutUps.Add(T.TransformVectorNoScale(Out).GetSafeNormal());
+		}
+		return true;
+	}
+	return false;
+}
+
 bool ARMBuildableTunnel::GetFollowCourse(const FVector& WorldHit, const FVector& ImpactNormal, float Step, TArray<FVector>& OutPoints,
 	TArray<FVector>& OutUps) const
 {

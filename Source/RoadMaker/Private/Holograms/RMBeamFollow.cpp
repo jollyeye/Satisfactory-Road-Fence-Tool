@@ -254,6 +254,18 @@ namespace RMBeamFollowDetail
 		// Along the tunnel through the attachment point nearest the aim (every eighth of the arc, inside or outside),
 		// the beam's centre on the face.
 		TArray<FVector> Points, Ups;
+		if (Tunnel->GetEndArchCourse(Hit.Location, Hit.ImpactNormal, PointStep, Points, Ups))
+		{
+			// Aimed at an end of the tunnel: the arch there, foot to foot.
+			for (int32 I = 0; I < Points.Num(); ++I)
+			{
+				const FVector Fwd = (Points[FMath::Min(I + 1, Points.Num() - 1)] - Points[FMath::Max(I - 1, 0)]).GetSafeNormal();
+				Out.Points.Add(Points[I]);
+				Out.Ups.Add(Ups[I]);
+				Out.Rights.Add(FVector::CrossProduct(Ups[I], Fwd).GetSafeNormal());
+			}
+			return Out.IsValid();
+		}
 		if (!Tunnel->GetFollowCourse(Hit.Location, Hit.ImpactNormal, PointStep, Points, Ups))
 		{
 			return false;

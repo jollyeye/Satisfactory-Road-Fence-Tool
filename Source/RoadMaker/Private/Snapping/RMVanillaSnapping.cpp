@@ -3240,11 +3240,95 @@ namespace
 		float Depth = 26.f;                // from the face to the middle of the wall (or beam / column)
 		bool bOriented = false;            // the tunnel's arch: the face may lean, Up is the piece's up in it
 		FVector Up = FVector::UpVector;
+		float ScrollStep = 0.f;            // > 0: the scroll turns the piece in steps of this (curved beams: 45)
 	};
+
+	/**
+	 * A curved beam's side aimed at (1.8.0): like on the game's beams, one snap point on each side every 1 m (the middle
+	 * of each metre along the curve, the middle of the face), the piece's up the beam's up on its sides and along the
+	 * beam on its top and underside; the ends: none (beams and supports snap there).
+	 */
+	bool FindCurvedBeamSide(const ARMBuildableCurvedBeam* Beam, const FHitResult& Hit, FWallFace& Out)
+	{
+		TArray<FRMFrame> Frames;
+		Beam->GetWorldFrames(Frames, 25.f);
+		if (Frames.Num() < 2)
+		{
+			return false;
+		}
+		const float Length = Frames.Last().Dist;
+		float Along = 0.f;
+		float BestD = TNumericLimits<float>::Max();
+		for (int32 I = 0; I + 1 < Frames.Num(); ++I)
+		{
+			const FVector A = Frames[I].Pos;
+			const FVector Seg = Frames[I + 1].Pos - A;
+			const float T = FMath::Clamp(FVector::DotProduct(Hit.Location - A, Seg) / FMath::Max(Seg.SizeSquared(), 1.f), 0.f, 1.f);
+			const float D = FVector::DistSquared(A + Seg * T, Hit.Location);
+			if (D < BestD)
+			{
+				BestD = D;
+				Along = FMath::Lerp(Frames[I].Dist, Frames[I + 1].Dist, T);
+			}
+		}
+		// An end face: not a side.
+		if ((Along < 1.f || Along > Length - 1.f)
+			&& FMath::Abs(FVector::DotProduct(Hit.ImpactNormal, Along < 1.f ? Frames[0].Fwd : Frames.Last().Fwd)) > 0.7f)
+		{
+			return false;
+		}
+		const float Snapped = Length < 100.f ? Length * 0.5f
+			: FMath::Clamp((FMath::FloorToFloat(Along / 100.f) + 0.5f) * 100.f, 50.f, Length - 50.f);
+		int32 I = 0;
+		while (I < Frames.Num() - 2 && Frames[I + 1].Dist < Snapped)
+		{
+			++I;
+		}
+		const FRMFrame& A = Frames[I];
+		const FRMFrame& B = Frames[I + 1];
+		const float T = FMath::Clamp((Snapped - A.Dist) / FMath::Max(B.Dist - A.Dist, 0.01f), 0.f, 1.f);
+		const FVector Pos = FMath::Lerp(A.Pos, B.Pos, T);
+		const FVector Fwd = FMath::Lerp(A.Fwd, B.Fwd, T).GetSafeNormal();
+		FVector Up = FMath::Lerp(A.Up, B.Up, T);
+		Up = (Up - Fwd * FVector::DotProduct(Up, Fwd)).GetSafeNormal();
+		const FVector Right = FVector::CrossProduct(Up, Fwd).GetSafeNormal();
+		const FVector2D Half = ARMBuildableCurvedBeam::GetGameBeamMesh(Beam->GetClass()).HalfSection;
+		const float OnRight = FVector::DotProduct(Hit.ImpactNormal, Right);
+		const float OnUp = FVector::DotProduct(Hit.ImpactNormal, Up);
+		if (FMath::Abs(OnRight) >= FMath::Abs(OnUp))
+		{
+			Out.Normal = Right * (OnRight >= 0.f ? 1.f : -1.f);
+			Out.Depth = Half.X;
+			Out.Up = Up; // on a side: upright with the beam
+		}
+		else
+		{
+			Out.Normal = Up * (OnUp >= 0.f ? 1.f : -1.f);
+			Out.Depth = Half.Y;
+			Out.Up = Fwd; // on the top or underside: along the beam
+		}
+		Out.Location = Pos + Out.Normal * Out.Depth;
+		Out.Fwd = Fwd.GetSafeNormal2D();
+		Out.Slope = 0.f;
+		Out.bOriented = true;
+		Out.ScrollStep = 45.f;
+		return true;
+	}
+
+	/** The scroll turn for a piece on Face (in its steps, if it has them). */
+	float FaceScrollDegrees(const AFGHologram* Hologram, const FWallFace& Face)
+	{
+		const float D = FRMSnapAccess::ScrollDegrees(Hologram);
+		return Face.ScrollStep > 0.f ? FMath::RoundToFloat(D / Face.ScrollStep) * Face.ScrollStep : D;
+	}
 
 	/** bAttachment: a wall attachment (not a sign): on the gantry it also takes the beam's underside and top (1.7.0). */
 	bool FindWallFace(const FHitResult& Hit, FWallFace& Out, bool bAttachment = false)
 	{
+		if (const ARMBuildableCurvedBeam* CurvedBeam = Cast<ARMBuildableCurvedBeam>(Hit.GetActor()))
+		{
+			return FindCurvedBeamSide(CurvedBeam, Hit, Out);
+		}
 		// The sign gantry: flat on the face you aim at, on the beam or a column, snap points every 2 m.
 		if (ARMBuildableGantry* Gantry = Cast<ARMBuildableGantry>(Hit.GetActor()))
 		{
@@ -3544,7 +3628,7 @@ namespace
 			FVector Along = Face.bOriented ? Face.Up
 				: (Face.Fwd.IsNearlyZero() ? FVector::UpVector : (Face.Fwd + FVector::UpVector * Face.Slope).GetSafeNormal());
 			const FQuat Base = FRotationMatrix::MakeFromZX(Face.Normal, Along).ToQuat();
-			Hologram->SetActorLocationAndRotation(Face.Location, FQuat(Face.Normal, FMath::DegreesToRadians(FRMSnapAccess::ScrollDegrees(Hologram))) * Base);
+			Hologram->SetActorLocationAndRotation(Face.Location, FQuat(Face.Normal, FMath::DegreesToRadians(FaceScrollDegrees(Hologram, Face))) * Base);
 			GAttachOnWall.Add(Hologram);
 			Scope.Cancel();
 			return true;
@@ -3555,7 +3639,7 @@ namespace
 			const FQuat OnFace = FRotationMatrix::MakeFromXZ(Face.Normal, Face.Up).ToQuat();
 			const float InArch = IsFaceMountedPiece(Hologram) ? -LadderStandOff : IsWallFloodlight(Hologram) ? 0.f : Face.Depth;
 			Hologram->SetActorLocationAndRotation(Face.Location - Face.Normal * InArch,
-				FQuat(Face.Normal, FMath::DegreesToRadians(FRMSnapAccess::ScrollDegrees(Hologram))) * OnFace);
+				FQuat(Face.Normal, FMath::DegreesToRadians(FaceScrollDegrees(Hologram, Face))) * OnFace);
 			GAttachOnWall.Add(Hologram);
 			Scope.Cancel();
 			return true;
