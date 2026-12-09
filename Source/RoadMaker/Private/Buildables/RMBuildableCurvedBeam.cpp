@@ -18,7 +18,13 @@ namespace
 ARMBuildableCurvedBeam::ARMBuildableCurvedBeam(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer)
 {
-	mLODDistance = 0.f;
+	mLODDistance = 6000.f; // beyond 60 m: a plain box (BuildFarMesh)
+	mCollisionMesh = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("CollisionMesh"));
+	mCollisionMesh->SetupAttachment(RootComponent);
+	mCollisionMesh->SetVisibility(false);
+	mCollisionMesh->SetHiddenInGame(true);
+	mCollisionMesh->SetCastShadow(false);
+	mCollisionMesh->bUseComplexAsSimpleCollision = true;
 }
 
 void ARMBuildableCurvedBeam::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -735,12 +741,105 @@ const FRMGameBeamMesh& ARMBuildableCurvedBeam::GetGameBeamMesh(TSubclassOf<ARMBu
 // The mesh
 // ---------------------------------------------------------------------------------------------------------------------
 
-void ARMBuildableCurvedBeam::BuildMesh(const FRMGameBeamMesh& Beam, const TArray<FRMFrame>& Frames, FRMMesh& Out)
+void ARMBuildableCurvedBeam::KeepNeededFrames(TArray<FRMFrame>& Frames, float MaxTurnDeg, float MaxRollDeg, float MaxGap)
 {
-	if (!Beam.IsValid() || Frames.Num() < 2)
+	if (Frames.Num() < 3)
 	{
 		return;
 	}
+	const float CosTurn = FMath::Cos(FMath::DegreesToRadians(MaxTurnDeg));
+	const float CosRoll = FMath::Cos(FMath::DegreesToRadians(MaxRollDeg));
+	TArray<FRMFrame> Kept;
+	Kept.Add(Frames[0]);
+	for (int32 I = 1; I + 1 < Frames.Num(); ++I)
+	{
+		const FRMFrame& Last = Kept.Last();
+		const FRMFrame& Next = Frames[I + 1];
+		// Keep this one if going on to the next would be too far, or bend or twist too much, from the last kept.
+		if (Next.Dist - Last.Dist > MaxGap || FVector::DotProduct(Next.Fwd, Last.Fwd) < CosTurn
+			|| FVector::DotProduct(SquareTo(Next.Up, Last.Fwd, Last.Up), Last.Up) < CosRoll)
+		{
+			Kept.Add(Frames[I]);
+		}
+	}
+	Kept.Add(Frames.Last());
+	Frames = MoveTemp(Kept);
+}
+
+void ARMBuildableCurvedBeam::BuildFarMesh(const FRMGameBeamMesh& Beam, const TArray<FRMFrame>& InFrames, FRMMesh& Out)
+{
+	if (InFrames.Num() < 2)
+	{
+		return;
+	}
+	TArray<FRMFrame> Frames = InFrames;
+	KeepNeededFrames(Frames, 10.f, 15.f, 1600.f);
+	// Four faces (up, right, down, left), each one colour: the UV of the beam's side vertex facing most that way,
+	// half way along its piece.
+	const FVector2D Half = Beam.HalfSection;
+	const FVector2D Dirs[4] = { FVector2D(0, 1), FVector2D(1, 0), FVector2D(0, -1), FVector2D(-1, 0) };
+	for (int32 Face = 0; Face < 4; ++Face)
+	{
+		FVector2D UV(0.5f, 0.5f);
+		float Best = -2.f;
+		for (const FRMGameBeamMesh::FRingVert& E : Beam.Ring)
+		{
+			const float D = FVector2D::DotProduct(E.Normal, Dirs[Face]);
+			if (D > Best)
+			{
+				Best = D;
+				UV = E.UV + E.UVPerCm * (Beam.TileLength * 0.5f);
+			}
+		}
+		const FVector2D A = Dirs[Face] * Half + FVector2D(-Dirs[Face].Y, Dirs[Face].X) * Half; // corners of the face
+		const FVector2D B = Dirs[Face] * Half - FVector2D(-Dirs[Face].Y, Dirs[Face].X) * Half;
+		const int32 First = Out.Vertices.Num();
+		for (const FRMFrame& F : Frames)
+		{
+			const FVector N = F.Right * Dirs[Face].X + F.Up * Dirs[Face].Y;
+			Out.AddVertex(F.Pos + F.Right * A.X + F.Up * A.Y, N, UV, F.Fwd);
+			Out.AddVertex(F.Pos + F.Right * B.X + F.Up * B.Y, N, UV, F.Fwd);
+		}
+		for (int32 I = 0; I + 1 < Frames.Num(); ++I)
+		{
+			const int32 V = First + I * 2;
+			// UE's front faces: (B - A) x (C - A) points inwards. Here B - A runs across the face (corner A to B) and
+			// C - A along the beam; across x along points inwards on every face (top: Right x Fwd = -Up).
+			Out.Triangles.Append({ V, V + 1, V + 2, V + 1, V + 3, V + 2 });
+		}
+	}
+}
+
+void ARMBuildableCurvedBeam::BuildCollision(const FRMGameBeamMesh& Beam, const TArray<FRMFrame>& InFrames, FRMMesh& Out)
+{
+	TArray<FRMFrame> Frames = InFrames;
+	KeepNeededFrames(Frames, 10.f, 15.f, 1600.f);
+	for (int32 I = 0; I + 1 < Frames.Num(); ++I)
+	{
+		const FRMFrame& A = Frames[I];
+		const FRMFrame& B = Frames[I + 1];
+		const FVector Fwd = (B.Pos - A.Pos).GetSafeNormal();
+		if (Fwd.IsNearlyZero())
+		{
+			continue;
+		}
+		const FVector Up = SquareTo(A.Up + B.Up, Fwd, A.Up);
+		const FVector Right = FVector::CrossProduct(Up, Fwd);
+		const float HalfLen = FVector::Dist(A.Pos, B.Pos) * 0.5f;
+		Out.AddBox((A.Pos + B.Pos) * 0.5f, Fwd, Right, Up, FVector(HalfLen, Beam.HalfSection.X, Beam.HalfSection.Y), 100.f);
+	}
+}
+
+void ARMBuildableCurvedBeam::BuildMesh(const FRMGameBeamMesh& Beam, const TArray<FRMFrame>& InFrames, FRMMesh& Out)
+{
+	if (!Beam.IsValid() || InFrames.Num() < 2)
+	{
+		return;
+	}
+	// Cross-sections only where the beam bends (3 degrees) or twists (5 degrees), else at least every 4 m; each 4 m
+	// piece's joint gets its own below.
+	TArray<FRMFrame> Frames = InFrames;
+	KeepNeededFrames(Frames, 3.f, 5.f, 400.f);
 	// Whole pieces of the game mesh (each piece's texture is one band of the texture, not a repeating one): the
 	// beam's length split into pieces of about the mesh's length, the texture starting over at each piece (a ring
 	// twice at each joint: the end of one piece and the start of the next), as the game's own beam repeats its mesh.
@@ -826,6 +925,16 @@ void ARMBuildableCurvedBeam::RebuildMesh()
 	BuildMesh(Beam, Frames, Mesh);
 	mMesh->ClearAllMeshSections();
 	ClearFarMesh();
-	Mesh.ApplyToSection(mMesh, 0, true);
+	Mesh.ApplyToSection(mMesh, 0, false);
 	ApplyMaterial(0, Beam.Material);
+	FRMMesh Far;
+	BuildFarMesh(Beam, Frames, Far);
+	ApplyFarSection(Far, 0, Beam.Material);
+	// Collision: plain boxes on their own hidden mesh (a few dozen triangles instead of the whole beam's).
+	FRMMesh Boxes;
+	BuildCollision(Beam, Frames, Boxes);
+	mCollisionMesh->ClearAllMeshSections();
+	Boxes.ApplyToSection(mCollisionMesh, 0, true);
+	mCollisionMesh->SetCollisionProfileName(mMesh->GetCollisionProfileName());
+	mCollisionMesh->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
 }

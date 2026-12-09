@@ -190,6 +190,12 @@ quadratic Bezier; twisted if the ends are turned differently, but one twist only
   ends where its steep line turns flat, the next begins where the flat turns steeply up).
 - 2026-12-08: Follow the Curve had no rotation: scroll now rolls the beam about its centre line (every up turned the
   same about the course there). Hint and build mode text say so.
+- Mesh optimisation (asked 2026-12-09, built, to test): the beam had a cross-section every 25 cm, bent or not, no far
+  mesh, and the whole mesh as collision (100 m: ~400 cross-sections, 10 000+ vertices). Now: cross-sections only where
+  it bends (3 degrees) or twists (5 degrees), at least every 4 m, plus each 4 m piece's joint (`KeepNeededFrames`, in
+  `BuildMesh`, so the hologram too); beyond 60 m a plain box (frames every 10 degrees / 16 m), each face the colour of
+  the beam's side facing that way (`BuildFarMesh`); collision: plain boxes on a hidden mesh (`mCollisionMesh`,
+  `BuildCollision`), the detailed mesh has none.
 - Curve: a cubic Bezier now (a quadratic can't leave both ends square to their surfaces): handles along the two end
   directions, sized like a circular arc's ((4/3) tan(turn/4) x radius: a third of the distance when straight, two
   thirds for a half turn), so floor to floor is nearly a half circle and both end faces lie flat. Saved: end, two

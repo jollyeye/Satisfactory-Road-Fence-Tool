@@ -14,6 +14,7 @@
 #include "RMBuildableCurvedBeam.generated.h"
 
 class UStaticMesh;
+class UProceduralMeshComponent;
 
 /** The game beam's look, ready to sweep along a curve (beam space: x right, y up, the beam running along +Fwd). */
 struct ROADMAKER_API FRMGameBeamMesh
@@ -115,8 +116,20 @@ public:
 	/** The beam's length along its curve (cm). */
 	static float CurveLength(const FVector& End, const FVector& Control1, const FVector& Control2);
 
-	/** Sweeps the beam's cross-section along the frames. */
+	/** Sweeps the beam's cross-section along the frames (only where it bends or twists, and at each 4 m piece). */
 	static void BuildMesh(const FRMGameBeamMesh& Beam, const TArray<FRMFrame>& Frames, FRMMesh& Out);
+
+	/** Far away (beyond mLODDistance): a plain box along the beam, coarser, each face the colour of the beam's side. */
+	static void BuildFarMesh(const FRMGameBeamMesh& Beam, const TArray<FRMFrame>& Frames, FRMMesh& Out);
+
+	/** Collision: plain boxes along the beam, as coarse as the far box. */
+	static void BuildCollision(const FRMGameBeamMesh& Beam, const TArray<FRMFrame>& Frames, FRMMesh& Out);
+
+	/**
+	 * Keeps the frames the shape needs: where the direction has turned more than MaxTurnDeg or the up (twist) more than
+	 * MaxRollDeg since the last kept, and at least every MaxGap cm; the first and last always.
+	 */
+	static void KeepNeededFrames(TArray<FRMFrame>& Frames, float MaxTurnDeg, float MaxRollDeg, float MaxGap);
 
 	/** Recipe units: one per 4 m along the curve, like the game's beams. */
 	static int32 CostUnits(float Length) { return FMath::Max(1, FMath::CeilToInt(Length / CostLength)); }
@@ -125,6 +138,10 @@ public:
 	static constexpr float MaxLength = 30000.f;
 
 protected:
+	/** Collision only (hidden): plain boxes along the beam (the detailed mesh has none). */
+	UPROPERTY(VisibleAnywhere, Category = "Road Maker")
+	UProceduralMeshComponent* mCollisionMesh;
+
 	UFUNCTION()
 	void OnRep_Shape() { RebuildMesh(); }
 
