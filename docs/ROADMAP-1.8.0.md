@@ -205,6 +205,11 @@ quadratic Bezier; twisted if the ends are turned differently, but one twist only
   buildable name isn't known for sure: candidates logged, "game beam buildables: ..."; its descriptor found by its
   buildable; cost from its recipe, its icon, its build menu place). Its mesh is read back from the graphics card (no
   copy kept in the mod yet: take it from the log after the first run, like the Painted Beam's).
+- 2026-12-09: Curved H-Beam works (the game's H-Beam is `Build_Beam_H`, mesh `SM_Beam_04` with `MI_Beam_04`, 120
+  vertices: now kept in the mod too, `HBeamVerts`). **Curved Cross Beam** added the same way (`CurvedBeam_Cross`, the
+  game's `Build_Beam_Cross`; its mesh read back, to keep from the log after the first run). The game's other beam
+  buildables: Build_Beam, Build_Beam_Cable, Build_Beam_Cable_Cluster, Build_Beam_Concrete, Build_Beam_Prototype_01
+  (and the connectors, shelf, support).
 - Curve: a cubic Bezier now (a quadratic can't leave both ends square to their surfaces): handles along the two end
   directions, sized like a circular arc's ((4/3) tan(turn/4) x radius: a third of the distance when straight, two
   thirds for a half turn), so floor to floor is nearly a half circle and both end faces lie flat. Saved: end, two

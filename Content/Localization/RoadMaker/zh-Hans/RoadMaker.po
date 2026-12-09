@@ -1636,3 +1636,15 @@ msgstr ""
 msgctxt "RoadMakerAssets,CurvedBeam_Steel.Desc"
 msgid "The game's H-Beam, bent into a smooth curve. Click a surface for the base: the beam leaves it straight out (scroll turns the base). Then click a surface for the end: the beam arrives straight into it (scroll turns the end). If the ends are turned differently the beam twists evenly between them, the shortest way round. The ends snap to the ends of beams, a 1 m grid on foundations, walls and beams, road ends (every 1 m), fence walls and tunnels. Up to 1 km long. Follow the Curve build mode: the beam follows a road, a fence wall or an intersection curb. Can be painted. Cost is per 4 m, like the game's beams."
 msgstr ""
+
+#. Key:	CurvedBeam_Cross.Name
+#: Content/Text/ST_RoadMaker.uasset
+msgctxt "RoadMakerAssets,CurvedBeam_Cross.Name"
+msgid "Curved Cross Beam"
+msgstr ""
+
+#. Key:	CurvedBeam_Cross.Desc
+#: Content/Text/ST_RoadMaker.uasset
+msgctxt "RoadMakerAssets,CurvedBeam_Cross.Desc"
+msgid "The game's Cross Beam, bent into a smooth curve. Click a surface for the base: the beam leaves it straight out (scroll turns the base). Then click a surface for the end: the beam arrives straight into it (scroll turns the end). If the ends are turned differently the beam twists evenly between them, the shortest way round. The ends snap to the ends of beams, a 1 m grid on foundations, walls and beams, road ends (every 1 m), fence walls and tunnels. Up to 1 km long. Follow the Curve build mode: the beam follows a road, a fence wall or an intersection curb. Can be painted. Cost is per 4 m, like the game's beams."
+msgstr ""
