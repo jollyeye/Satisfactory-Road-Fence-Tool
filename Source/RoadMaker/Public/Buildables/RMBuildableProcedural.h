@@ -35,6 +35,15 @@ public:
 	ARMBuildableProcedural(const FObjectInitializer& ObjectInitializer);
 
 	virtual void BeginPlay() override;
+	/**
+	 * The game's build / dismantle effects (UFGMaterialEffectComponent) read every mesh's materials and crash on an
+	 * empty slot (issue #23: clients crashed when Smooth Joint / the intersection tools dismantled pieces). Before an
+	 * effect starts, every empty slot gets a material (FillEmptyMaterialSlots).
+	 */
+	virtual TSoftClassPtr<UFGMaterialEffect_Build> GetBuildEffectTemplate_Implementation() const override;
+	virtual TSoftClassPtr<UFGMaterialEffect_Build> GetDismantleEffectTemplate_Implementation() const override;
+	/** Gives every empty material slot of this actor's meshes a material (this piece's own, else the engine's). */
+	void FillEmptyMaterialSlots() const;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 	virtual void PostInitProperties() override;
 

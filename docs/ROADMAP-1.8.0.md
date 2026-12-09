@@ -75,6 +75,19 @@ rejoining. Built roads are net dormant: the changed markings were saved but not 
 `SetSideLines` (intersections), `SetLook` (road / fence looks), and the marking's `SetShape` / `SetDrape` now call
 `ForceNetUpdate()` (which wakes a dormant actor for the change), as the side slope changes already did.
 
+## Issues #22 and #23 (andrewfenn, 2026-12-09, 1.7.1, Linux dedicated server, Windows client)
+- **#22** "lanes and sidelines can't be applied" (markings work): the same as #21. The customizer sends the change to
+  the server (`ServerApplyRoadLines`), the server changes the road / intersection, but built pieces are net dormant and
+  the change wasn't sent until rejoining; markings work because each is a new actor. Fixed for 1.8.0 by #21's
+  `ForceNetUpdate()`. Ask him whether the lines show after rejoining (that confirms it).
+- **#23** client crashes with Smooth Joint and the intersection tools: `UFGMaterialEffectComponent::InitializeMaterials`
+  null read, the same crash as the curved beam's hidden collision mesh (2026-12-09). Those tools dismantle pieces, and
+  the game's dismantle effect, multicast to clients, reads every mesh's materials; some mesh of ours had an empty
+  material slot on the client. Fix (built, to test): `ARMBuildableProcedural` fills every empty material slot of its
+  meshes before the game's build or dismantle effect starts (`GetBuildEffectTemplate` / `GetDismantleEffectTemplate`
+  overrides, `FillEmptyMaterialSlots`, logged "empty material slot(s) filled"), so no effect meets an empty slot,
+  whichever mesh it was.
+
 ## Road Mode: placements meet without a kink in height (asked 2026-12-08, tested OK)
 Two Road Mode placements in a row met with a kink (seen on a fence along a slope). The Blueprint Road kept and
 snapped the ends' direction across the ground, but each placement's heights were one constant grade from its start

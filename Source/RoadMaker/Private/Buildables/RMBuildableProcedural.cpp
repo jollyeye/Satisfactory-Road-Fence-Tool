@@ -971,3 +971,49 @@ void ARMBuildableProcedural::AdjustColorsForLook(const FFactoryCustomizationData
 {
 	// Every look uses the colours as painted; unpainted roads show the game's default swatch (FICSIT orange).
 }
+
+void ARMBuildableProcedural::FillEmptyMaterialSlots() const
+{
+	UMaterialInterface* Fallback = nullptr;
+	TArray<UMeshComponent*> Meshes;
+	GetComponents<UMeshComponent>(Meshes);
+	for (UMeshComponent* M : Meshes)
+	{
+		for (int32 I = 0; M && I < M->GetNumMaterials() && !Fallback; ++I)
+		{
+			Fallback = M->GetMaterial(I);
+		}
+	}
+	if (!Fallback)
+	{
+		Fallback = UMaterial::GetDefaultMaterial(MD_Surface);
+	}
+	int32 Filled = 0;
+	for (UMeshComponent* M : Meshes)
+	{
+		for (int32 I = 0; M && I < M->GetNumMaterials(); ++I)
+		{
+			if (!M->GetMaterial(I))
+			{
+				M->SetMaterial(I, Fallback);
+				++Filled;
+			}
+		}
+	}
+	if (Filled > 0)
+	{
+		UE_LOG(LogRoadMaker, Log, TEXT("%s: %d empty material slot(s) filled before the game's build effect"), *GetName(), Filled);
+	}
+}
+
+TSoftClassPtr<UFGMaterialEffect_Build> ARMBuildableProcedural::GetBuildEffectTemplate_Implementation() const
+{
+	FillEmptyMaterialSlots();
+	return Super::GetBuildEffectTemplate_Implementation();
+}
+
+TSoftClassPtr<UFGMaterialEffect_Build> ARMBuildableProcedural::GetDismantleEffectTemplate_Implementation() const
+{
+	FillEmptyMaterialSlots();
+	return Super::GetDismantleEffectTemplate_Implementation();
+}
