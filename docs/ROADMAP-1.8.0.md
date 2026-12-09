@@ -210,6 +210,9 @@ quadratic Bezier; twisted if the ends are turned differently, but one twist only
   game's `Build_Beam_Cross`; its mesh read back, to keep from the log after the first run). The game's other beam
   buildables: Build_Beam, Build_Beam_Cable, Build_Beam_Cable_Cluster, Build_Beam_Concrete, Build_Beam_Prototype_01
   (and the connectors, shelf, support).
+- 2026-12-09: Curved Cross Beam works (`Build_Beam_Cross`, mesh `SM_Beam_01` with `MI_Beam_01`: kept in the mod,
+  `CrossBeamVerts`). **Curved Metal Beam** added (`CurvedBeam_Metal`, the game's `Build_Beam`; its mesh to keep from
+  the log after the first run).
 - Curve: a cubic Bezier now (a quadratic can't leave both ends square to their surfaces): handles along the two end
   directions, sized like a circular arc's ((4/3) tan(turn/4) x radius: a third of the distance when straight, two
   thirds for a half turn), so floor to floor is nearly a half circle and both end faces lie flat. Saved: end, two
