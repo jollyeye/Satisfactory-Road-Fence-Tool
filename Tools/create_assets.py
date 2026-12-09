@@ -273,6 +273,47 @@ def game_recipe_cost(desc_class, fallback):
 
 # Curved beams cost what the game's beam does per 4 m (its recipe is per 4 m: mLengthPerCost).
 COST_PAINTED_BEAM = game_recipe_cost(VanillaBeamDesc, [(Desc_SteelBeam, 1)])
+
+
+def find_game_h_beam():
+    """The game's H-beam (its buildable's asset name is not known for sure: the candidates are logged)."""
+    names = sorted(set(str(a.asset_name) for a in find_game_asset("Build_", contains=True)
+                       if "beam" in str(a.asset_name).lower()))
+    log("  game beam buildables: " + ", ".join(names))
+    for n in ("Build_Beam_H", "Build_Beam_Steel", "Build_SteelBeam", "Build_Beam"):
+        if n in names:
+            return n
+    for n in names:
+        if not any(x in n for x in ("Painted", "Support", "Connector", "Shelf", "Curved")):
+            return n
+    return None
+
+
+def game_desc_for(build_class):
+    """The game descriptor whose buildable is build_class."""
+    if not build_class:
+        return None
+    for a in find_game_asset("Desc_", contains=True):
+        if "beam" not in str(a.asset_name).lower():
+            continue
+        dcls = load_game_class(str(a.asset_name))
+        dd = unreal.get_default_object(dcls) if dcls else None
+        bc = getp(dd, "m_buildable_class", "mBuildableClass") if dd else None
+        if bc and bc.get_name() == build_class.get_name():
+            log("  %s is built from %s" % (build_class.get_name(), a.asset_name))
+            return dcls
+    log("  ! no game descriptor found for " + build_class.get_name())
+    return None
+
+
+HBeamName = find_game_h_beam()
+VanillaHBeam = load_game_class(HBeamName) if HBeamName else None
+VanillaHBeamDesc = game_desc_for(VanillaHBeam)
+h_beam_icons = icons_from([VanillaHBeamDesc.get_name()[:-2] if VanillaHBeamDesc.get_name().endswith("_C") else VanillaHBeamDesc.get_name()]
+                          if VanillaHBeamDesc else ["Desc_Beam"])
+COST_H_BEAM = game_recipe_cost(VanillaHBeamDesc, [(Desc_SteelBeam, 1)])
+# Curved beam tool -> (the game's beam buildable, its descriptor).
+BEAM_GAME = {"CurvedBeam_Painted": (VanillaBeam, VanillaBeamDesc), "CurvedBeam_Steel": (VanillaHBeam, VanillaHBeamDesc)}
 fence_icons = icons_from(["Desc_Railing_01", "Desc_ChainLinkFence", "Desc_Barrier_Low_01", "Desc_Foundation_8x1_01"])
 
 
@@ -565,7 +606,7 @@ LOW_LOOKS = ("FenceWall_ConcreteLow", "FenceWall_FicsitLow", "FenceWall_SteelLow
 # Everything in the Walls tab, Fence Walls section (the steel mesh wall too).
 WALLS_MENU = FENCE_WALLS | {"Fence_GridTall", "FenceWall_Sign", "FenceWall_SignLow"}
 # Curved beams: in the game's beam section of the build menu, unlocked with the Road Maker milestone.
-BEAMS_MENU = {"CurvedBeam_Painted"}
+BEAMS_MENU = {"CurvedBeam_Painted", "CurvedBeam_Steel"}
 
 basic_steel = None
 for sname in ("Schematic_3-1", "Schematic_3-2", "Schematic_3-3", "Schematic_3-4"):
@@ -702,6 +743,8 @@ TOOLS = [
      {}, [(Desc_SteelBeam, 1), (Desc_SteelPipe, 1)], road_icons, {"m_main_material": mat_metal}),
     ("CurvedBeam_Painted", RMBuildableCurvedBeam, holo_curved_beam, "Curved Painted Beam", "The game's Painted Beam, bent into a smooth curve. Click a surface for the base: the beam leaves it straight out (scroll turns the base). Then click a surface for the end: the beam arrives straight into it (scroll turns the end). If the ends are turned differently the beam twists evenly between them, the shortest way round. The ends snap to the ends of beams, a 1 m grid on foundations, walls and beams, road ends (every 1 m), fence walls and tunnels. Up to 1 km long. Follow the Curve build mode: the beam follows a road, a fence wall or an intersection curb. Can be painted. Cost is per 4 m, like the game's beams.",
      {}, COST_PAINTED_BEAM, beam_icons, {}),
+    ("CurvedBeam_Steel", RMBuildableCurvedBeam, holo_curved_beam, "Curved H-Beam", "The game's H-Beam, bent into a smooth curve. Click a surface for the base: the beam leaves it straight out (scroll turns the base). Then click a surface for the end: the beam arrives straight into it (scroll turns the end). If the ends are turned differently the beam twists evenly between them, the shortest way round. The ends snap to the ends of beams, a 1 m grid on foundations, walls and beams, road ends (every 1 m), fence walls and tunnels. Up to 1 km long. Follow the Curve build mode: the beam follows a road, a fence wall or an intersection curb. Can be painted. Cost is per 4 m, like the game's beams.",
+     {}, COST_H_BEAM, h_beam_icons, {}),
     ("BoomBarrier", RMBuildableBarrier, holo_barrier, "Boom Barrier", "A post on a road's fence line with a red and white hologram arm across the road. Click the side for the post (a road or walking path edge), then the other side straight across: the arm reaches it (2 to 20 m). On foundations the post and the arm's end snap to the foundation grid; scroll turns the arm by 90 degrees. Press E on it to choose its mode, shown by the post's light: Automatic (orange: the arm draws back while a vehicle is near), Always open (green), Always closed (red: self-driving vehicles coming towards it stop, and drive on when it opens; vehicles driven by a player are never stopped). The arm is a hologram: players, creatures and vehicles go through it, and the vehicle paths stay as they are. The body can be painted. With Automated Machines, its window has an Automation button: set the mode from events, and know when a vehicle is waiting.",
      {}, [(Desc_SteelPipe, 2), (Desc_CopperSheet, 2)], road_icons, {"m_post_material": mat_metal}),
     ("Tunnel", RMBuildableTunnel, holo_tunnel, "Tunnel Arch", "A rounded concrete arch over roads, a tunnel shell following their curve. Click the first side: a road or walking path edge, or a fence wall (the arch then rises from its top). Click the other side: the same road's other edge, the far edge of a road beside it, or another fence wall; the arch spans everything between and runs along the whole stretch where the two sides run side by side (cut the road or fence for a shorter tunnel). Then aim up or down to set the arc, up to a semicircle (the angle is shown on screen), and click to build. Ceiling lights hang inside it; wall attachments snap to nine points around the arch, inside and outside. Paintable. Cost is per 16 m2 of shell.",
@@ -725,7 +768,7 @@ TOOLS = [
 ]
 
 MENU_ORDER = {"RoadCut": 1, "RoadJoin": 2, "RoadSplit": 3, "RoadMerge": 4, "RoadAdjust": 5, "RoadSmooth": 6, "RoadSlopes": 7, "FenceCut": 3, "FenceJoin": 4, "Road_1x": 1, "Road_2x": 2, "Road_3x": 3, "Road_4x": 4, "RoadIntersection": 5, "RoadFill": 5.2, "WalkingPath_2m": 5.5, "WalkingPath_4m": 5.6,
-              "Fence_GuardRail": 6, "Fence_Jersey": 7, "Fence_Grid": 8, "SignGantry": 9, "Tunnel": 10, "BoomBarrier": 11, "CurvedBeam_Painted": 100,
+              "Fence_GuardRail": 6, "Fence_Jersey": 7, "Fence_Grid": 8, "SignGantry": 9, "Tunnel": 10, "BoomBarrier": 11, "CurvedBeam_Painted": 100, "CurvedBeam_Steel": 101,
               "LaneArrow": 1, "LaneNumber": 2, "LaneVehicle": 3, "LaneText": 4, "Fence_GridTall": 1, "FenceWall_Concrete": 2, "FenceWall_Ficsit": 3, "FenceWall_Steel": 4, "FenceWall_Sign": 5,
               "FenceWall_ConcreteLow": 6, "FenceWall_FicsitLow": 7, "FenceWall_SteelLow": 8, "FenceWall_SignLow": 9}
 
@@ -929,14 +972,16 @@ for (name, parent, holo, display, desc, props, cost, icons, mats) in TOOLS:
                     setp(c, v, prop)
     if name in BEAMS_MENU:
         # The game's beam it bends (mesh and materials read at run time), paintable with that beam's swatches.
-        setp(c, VanillaBeam, "m_game_beam_class", "mGameBeamClass")
-        bake_beam_mesh(c, "/Game/FactoryGame/Buildable/Building/Pillars/Mesh/SM_BeamPainted_01")
+        game_beam = BEAM_GAME[name][0]
+        setp(c, game_beam, "m_game_beam_class", "mGameBeamClass")
+        if name == "CurvedBeam_Painted":
+            bake_beam_mesh(c, "/Game/FactoryGame/Buildable/Building/Pillars/Mesh/SM_BeamPainted_01")
         setp(c, True, "allow_coloring", "m_allow_coloring", "mAllowColoring")
-        if VanillaBeam:
-            sd = unreal.get_default_object(VanillaBeam)
+        if game_beam:
+            sd = unreal.get_default_object(game_beam)
             for prop in ("m_swatch_group", "m_default_swatch_customization_override"):
                 v = getp(sd, prop)
-                log("  %s: game %s %s = %s" % (name, VanillaBeam.get_name(), prop, v))
+                log("  %s: game %s %s = %s" % (name, game_beam.get_name(), prop, v))
                 if v or prop == "m_default_swatch_customization_override":
                     setp(c, v, prop)
     if name == "Fence_GuardRail":
@@ -969,9 +1014,9 @@ for (name, parent, holo, display, desc, props, cost, icons, mats) in TOOLS:
     elif tool_subcat and road_tools_cat:
         setp(dc, road_tools_cat, "m_category", "mCategory", "m_build_menu_category")
         setp(dc, [tool_subcat], "m_sub_categories", "mSubCategories")
-    elif name in BEAMS_MENU and VanillaBeamDesc:
+    elif name in BEAMS_MENU and BEAM_GAME[name][1]:
         # Beside the game's beams (their build menu tab and section).
-        gd = unreal.get_default_object(VanillaBeamDesc)
+        gd = unreal.get_default_object(BEAM_GAME[name][1])
         setp(dc, getp(gd, "m_category", "mCategory", "m_build_menu_category"), "m_category", "mCategory", "m_build_menu_category")
         setp(dc, getp(gd, "m_sub_categories", "mSubCategories") or [], "m_sub_categories", "mSubCategories")
     elif name in WALLS_MENU and WallsCat and wall_subcat:

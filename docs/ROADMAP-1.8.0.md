@@ -200,6 +200,11 @@ quadratic Bezier; twisted if the ends are turned differently, but one twist only
   reads every mesh's materials and the new hidden collision mesh had none; it gets the beam's material now. Long roads:
   the beam stopped at 300 m; now up to 1 km (the longest road), the course's points 1 m apart, further on long
   courses (at most 501 points: 2 m apart for 1 km, so what is sent to the server stays small).
+- **Curved H-Beam** (asked 2026-12-09, built, to test): a second tool `CurvedBeam_Steel` ("Curved H-Beam"), the same
+  C++ class and hologram (both build modes, all the snapping), its game beam found by the asset script (the H-beam's
+  buildable name isn't known for sure: candidates logged, "game beam buildables: ..."; its descriptor found by its
+  buildable; cost from its recipe, its icon, its build menu place). Its mesh is read back from the graphics card (no
+  copy kept in the mod yet: take it from the log after the first run, like the Painted Beam's).
 - Curve: a cubic Bezier now (a quadratic can't leave both ends square to their surfaces): handles along the two end
   directions, sized like a circular arc's ((4/3) tan(turn/4) x radius: a third of the distance when straight, two
   thirds for a half turn), so floor to floor is nearly a half circle and both end faces lie flat. Saved: end, two
