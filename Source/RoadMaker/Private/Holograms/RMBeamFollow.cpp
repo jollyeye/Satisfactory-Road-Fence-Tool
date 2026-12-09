@@ -2,6 +2,7 @@
 #include "Buildables/RMBuildableFence.h"
 #include "Buildables/RMBuildableIntersection.h"
 #include "Buildables/RMBuildableRoad.h"
+#include "Buildables/RMBuildableTunnel.h"
 #include "RMRoadUtils.h"
 #include "Engine/HitResult.h"
 
@@ -246,6 +247,54 @@ namespace RMBeamFollowDetail
 	}
 }
 
+namespace RMBeamFollowDetail
+{
+	bool FollowTunnel(ARMBuildableTunnel* Tunnel, const FHitResult& Hit, float MaxLength, FRMBeamCourse& Out)
+	{
+		// Along the tunnel through the attachment point nearest the aim (every eighth of the arc, inside or outside),
+		// the beam's centre on the face.
+		TArray<FVector> Points, Ups;
+		if (!Tunnel->GetFollowCourse(Hit.Location, Hit.ImpactNormal, PointStep, Points, Ups))
+		{
+			return false;
+		}
+		// Long tunnels: fewer points (at most MaxPoints) and at most MaxLength, centred on the aim.
+		const int32 Every = FMath::Max(1, FMath::CeilToInt(static_cast<float>(Points.Num()) / MaxPoints));
+		TArray<FVector> P, U;
+		for (int32 I = 0; I < Points.Num(); I += Every)
+		{
+			P.Add(Points[I]);
+			U.Add(Ups[I]);
+		}
+		if (P.Last() != Points.Last())
+		{
+			P.Add(Points.Last());
+			U.Add(Ups.Last());
+		}
+		int32 K = 0;
+		float Best = TNumericLimits<float>::Max();
+		for (int32 I = 0; I < P.Num(); ++I)
+		{
+			const float D = FVector::DistSquared(P[I], Hit.Location);
+			if (D < Best)
+			{
+				Best = D;
+				K = I;
+			}
+		}
+		int32 First = 0, Last = P.Num() - 1;
+		Window(First, Last, K, MaxCountFor(MaxLength, PointStep * Every));
+		for (int32 I = First; I <= Last; ++I)
+		{
+			const FVector Fwd = (P[FMath::Min(I + 1, Last)] - P[FMath::Max(I - 1, First)]).GetSafeNormal();
+			Out.Points.Add(P[I]);
+			Out.Ups.Add(U[I]);
+			Out.Rights.Add(FVector::CrossProduct(U[I], Fwd).GetSafeNormal());
+		}
+		return Out.IsValid();
+	}
+}
+
 bool RMBeamFollow::Find(UWorld* World, const FHitResult& InHit, float MaxLength, FRMBeamCourse& Out)
 {
 	Out = FRMBeamCourse();
@@ -258,6 +307,10 @@ bool RMBeamFollow::Find(UWorld* World, const FHitResult& InHit, float MaxLength,
 	if (ARMBuildableFence* Fence = Cast<ARMBuildableFence>(Actor))
 	{
 		return Fence->IsWall() && RMBeamFollowDetail::FollowFenceWall(Fence, Hit, MaxLength, Out);
+	}
+	if (ARMBuildableTunnel* Tunnel = Cast<ARMBuildableTunnel>(Actor))
+	{
+		return RMBeamFollowDetail::FollowTunnel(Tunnel, Hit, MaxLength, Out);
 	}
 	if (ARMBuildableIntersection* X = Cast<ARMBuildableIntersection>(Actor))
 	{

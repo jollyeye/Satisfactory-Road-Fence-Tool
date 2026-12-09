@@ -276,6 +276,50 @@ FVector ARMBuildableTunnel::GetDirectionAt(const FVector& World) const
 	return Level.IsNearlyZero() ? GetActorForwardVector() : Level.GetSafeNormal();
 }
 
+bool ARMBuildableTunnel::GetFollowCourse(const FVector& WorldHit, const FVector& ImpactNormal, float Step, TArray<FVector>& OutPoints,
+	TArray<FVector>& OutUps) const
+{
+	FVector Location, Normal, Up;
+	float Depth = 0.f;
+	if (!GetAttachFace(WorldHit, ImpactNormal, Location, Normal, Up, Depth))
+	{
+		return false;
+	}
+	const FTransform& T = GetActorTransform();
+	TArray<FVector> Left, Right;
+	Densify(mLeft, mRight, FMath::Max(Step, 10.f), Left, Right);
+	const int32 N = FMath::Min(Left.Num(), Right.Num());
+	if (N < 2)
+	{
+		return false;
+	}
+	// Which eighth of the arc and which face: from the attachment point, measured in its own cross-section.
+	const FVector P = T.InverseTransformPosition(Location);
+	const FVector LocalNormal = T.InverseTransformVectorNoScale(Normal);
+	int32 Near = 0;
+	float Best = TNumericLimits<float>::Max();
+	for (int32 I = 0; I < N; ++I)
+	{
+		const float D = FVector::DistSquared2D((Left[I] + Right[I]) * 0.5f, P);
+		if (D < Best)
+		{
+			Best = D;
+			Near = I;
+		}
+	}
+	const RMTunnelMesh::FSection NearS(Left[Near], Right[Near], mArcDeg);
+	const FVector V = P - NearS.Centre;
+	const float Phi = FMath::Atan2(FVector::DotProduct(V, NearS.Chord), FVector::DotProduct(V, NearS.Up));
+	const float Sign = FVector::DotProduct(LocalNormal, NearS.Dir(Phi)) >= 0.f ? 1.f : -1.f;
+	for (int32 I = 0; I < N; ++I)
+	{
+		const RMTunnelMesh::FSection S(Left[I], Right[I], mArcDeg);
+		OutPoints.Add(T.TransformPosition(S.Point(Phi, Sign * Thickness * 0.5f)));
+		OutUps.Add(T.TransformVectorNoScale(S.Dir(Phi) * Sign).GetSafeNormal());
+	}
+	return OutPoints.Num() >= 2;
+}
+
 bool ARMBuildableTunnel::GetAttachFace(const FVector& WorldHit, const FVector& ImpactNormal, FVector& OutLocation, FVector& OutNormal,
 	FVector& OutUp, float& OutDepth) const
 {

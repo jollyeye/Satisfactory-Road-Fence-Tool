@@ -64,6 +64,14 @@ public:
 		float& OutDepth) const;
 	static constexpr int32 AttachPoints = 9;
 
+	/**
+	 * Curved beam, Follow the Curve (1.8.0): the course along the tunnel through the attachment point nearest the aim
+	 * (the same eighth of the arc, the same face, inside or outside), one point about every Step cm, world space; the
+	 * beam's centre on the face, its up out of the face.
+	 */
+	bool GetFollowCourse(const FVector& WorldHit, const FVector& ImpactNormal, float Step, TArray<FVector>& OutPoints,
+		TArray<FVector>& OutUps) const;
+
 	/** The tunnel's direction (level) at the cross-section nearest a world point: ceiling lights hang along it. */
 	FVector GetDirectionAt(const FVector& World) const;
 

@@ -213,6 +213,12 @@ quadratic Bezier; twisted if the ends are turned differently, but one twist only
 - 2026-12-09: Curved Cross Beam works (`Build_Beam_Cross`, mesh `SM_Beam_01` with `MI_Beam_01`: kept in the mod,
   `CrossBeamVerts`). **Curved Metal Beam** added (`CurvedBeam_Metal`, the game's `Build_Beam`; its mesh to keep from
   the log after the first run).
+- 2026-12-09: Metal Beam works (`Build_Beam`, mesh `SM_Beam_02`: kept in the mod, `MetalBeamVerts`). Far box seen
+  at 60 m: now beyond 180 m. Added **Curved Round Concrete Beam** (`Build_Beam_Concrete`), **Curved Braided Cable**
+  (`Build_Beam_Cable`), **Curved Braided Cable Cluster** (`Build_Beam_Cable_Cluster`) (meshes to keep from the log after
+  the first run; a mesh with rings in the middle of its length can't be swept: then a box, logged). Follow the Curve
+  also follows tunnels: through the attachment point nearest the aim (every eighth of the arch, inside or outside), the
+  beam's centre on the face, its up out of it (`ARMBuildableTunnel::GetFollowCourse`).
 - Curve: a cubic Bezier now (a quadratic can't leave both ends square to their surfaces): handles along the two end
   directions, sized like a circular arc's ((4/3) tan(turn/4) x radius: a third of the distance when straight, two
   thirds for a half turn), so floor to floor is nearly a half circle and both end faces lie flat. Saved: end, two

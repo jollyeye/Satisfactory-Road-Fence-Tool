@@ -384,7 +384,7 @@ void ARMCurvedBeamHologram::UpdateHint()
 		RMScreenHint::Show(GetWorld(), mHasEnd
 			? FText::Format(NSLOCTEXT("RoadMaker", "CurvedBeamFollowHint", "Curved Beam, Follow the Curve: {0} m along it (click to build; scroll rolls it; H, then the nudge keys: sideways, up / down)"),
 				FText::AsNumber(FMath::RoundToInt(mLength / 100.f)))
-			: NSLOCTEXT("RoadMaker", "CurvedBeamFollowAimHint", "Curved Beam, Follow the Curve: aim at a road (its top every 1 m across, its edges, the arch under it), a fence wall or an intersection curb"),
+			: NSLOCTEXT("RoadMaker", "CurvedBeamFollowAimHint", "Curved Beam, Follow the Curve: aim at a road (its top every 1 m across, its edges, the arch under it), a fence wall, an intersection curb or a tunnel"),
 			!mHasEnd);
 		return;
 	}
