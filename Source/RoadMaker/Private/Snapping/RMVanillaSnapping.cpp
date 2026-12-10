@@ -3241,7 +3241,74 @@ namespace
 		bool bOriented = false;            // the tunnel's arch: the face may lean, Up is the piece's up in it
 		FVector Up = FVector::UpVector;
 		float ScrollStep = 0.f;            // > 0: the scroll turns the piece in steps of this (curved beams: 45)
+		FVector Along = FVector::ZeroVector; // curved beams: the beam's direction there (pillars follow it)
 	};
+
+	/**
+	 * The near-vertical faces under a road or an intersection (1.8.0): the Side Slopes tool's straight walls, the single
+	 * arch's and the bridge's walls and pillars. No snap points: the piece goes where it is aimed, flat on the face and
+	 * upright, following the wall where it curves (the face's own normal there). The road's slab side is left to the game.
+	 */
+	bool FindRoadWallFace(const FHitResult& Hit, FWallFace& Out)
+	{
+		if (FMath::Abs(Hit.ImpactNormal.Z) > 0.5f)
+		{
+			return false; // a top, an underside, a sloped bank
+		}
+		AActor* Actor = Hit.GetActor();
+		float Below = 0.f, Slab = 0.f;
+		if (const ARMBuildableRoad* Road = Cast<ARMBuildableRoad>(Actor))
+		{
+			TArray<FRMFrame> Frames;
+			Road->GetWorldFrames(Frames, 100.f);
+			float Best = TNumericLimits<float>::Max();
+			for (const FRMFrame& F : Frames)
+			{
+				const float D = FVector::DistSquared2D(F.Pos, Hit.ImpactPoint);
+				if (D < Best)
+				{
+					Best = D;
+					Below = F.Pos.Z - Hit.ImpactPoint.Z;
+				}
+			}
+			Slab = Road->GetRoadHeight();
+		}
+		else if (const ARMBuildableIntersection* X = Cast<ARMBuildableIntersection>(Actor))
+		{
+			TArray<TArray<FVector>> Curbs;
+			X->GetWorldCurbs(Curbs);
+			float Best = TNumericLimits<float>::Max();
+			for (const TArray<FVector>& Curb : Curbs)
+			{
+				for (const FVector& P : Curb)
+				{
+					const float D = FVector::DistSquared2D(P, Hit.ImpactPoint);
+					if (D < Best)
+					{
+						Best = D;
+						Below = P.Z - Hit.ImpactPoint.Z;
+					}
+				}
+			}
+			Slab = X->GetSlabHeight();
+		}
+		else
+		{
+			return false;
+		}
+		if (Below < Slab + 10.f)
+		{
+			return false; // the slab's own side (or above it)
+		}
+		Out.Normal = Hit.ImpactNormal.GetSafeNormal();
+		Out.Location = Hit.ImpactPoint;
+		Out.Up = (FVector::UpVector - Out.Normal * Out.Normal.Z).GetSafeNormal();
+		Out.Fwd = FVector::CrossProduct(FVector::UpVector, Out.Normal).GetSafeNormal2D();
+		Out.Slope = 0.f;
+		Out.Depth = 25.f;
+		Out.bOriented = true;
+		return true;
+	}
 
 	/**
 	 * A curved beam's side aimed at (1.8.0): like on the game's beams, one snap point on each side every 1 m (the middle
@@ -3312,6 +3379,7 @@ namespace
 		Out.Slope = 0.f;
 		Out.bOriented = true;
 		Out.ScrollStep = 45.f;
+		Out.Along = Fwd;
 		return true;
 	}
 
@@ -3328,6 +3396,10 @@ namespace
 		if (const ARMBuildableCurvedBeam* CurvedBeam = Cast<ARMBuildableCurvedBeam>(Hit.GetActor()))
 		{
 			return FindCurvedBeamSide(CurvedBeam, Hit, Out);
+		}
+		if (Cast<ARMBuildableRoad>(Hit.GetActor()) || Cast<ARMBuildableIntersection>(Hit.GetActor()))
+		{
+			return FindRoadWallFace(Hit, Out);
 		}
 		// The sign gantry: flat on the face you aim at, on the beam or a column, snap points every 2 m.
 		if (ARMBuildableGantry* Gantry = Cast<ARMBuildableGantry>(Hit.GetActor()))
@@ -4006,7 +4078,15 @@ namespace
 		FVector Up;
 		FVector Along;
 		FWallFace Face;
-		if (Cast<ARMBuildableTunnel>(Actor) && FindWallFace(Hit, Face))
+		if (Cast<ARMBuildableCurvedBeam>(Actor) && FindWallFace(Hit, Face))
+		{
+			// A curved beam: on its snap points (every 1 m each side), out of the face, its X along the beam there (it
+			// turns and climbs with the curve).
+			Location = Face.Location;
+			Up = Face.Normal;
+			Along = Face.Along.IsNearlyZero() ? Face.Up : Face.Along;
+		}
+		else if (Cast<ARMBuildableTunnel>(Actor) && FindWallFace(Hit, Face))
 		{
 			// The tunnel's arch: on its nine snap points, out of the (leaning) face, along the arch's up there.
 			Location = Face.Location;

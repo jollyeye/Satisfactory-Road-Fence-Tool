@@ -53,6 +53,8 @@ struct ROADMAKER_API FRMGameBeamMesh
 	};
 	TArray<FTileVert> TileVerts;
 	TArray<int32> TileTris;
+	/** Per tile triangle: 1 the piece's start face, 2 its end face, 0 the rest (end faces only at the beam's ends). */
+	TArray<uint8> TileTriCap;
 	bool IsTiled() const { return TileVerts.Num() >= 3 && TileTris.Num() >= 3; }
 
 	/** Length of one piece of the game mesh (cm): its texture covers one piece, so it starts over every piece. */

@@ -243,6 +243,10 @@ quadratic Bezier; twisted if the ends are turned differently, but one twist only
   swept. Such meshes are now bent piece by piece: every point of each piece moved to the frame at its distance along the
   curve (pieces squeezed to fit), across by the frame's axes (`FRMGameBeamMesh::TileVerts`); the far box and collision
   take their size and colour from those points.
+- 2026-12-10: Shelf Beam: the end faces between its 1 m pieces (inside the beam) are left out, the beam's own two
+  ends keep theirs (`TileTriCap`). Pillars on a curved beam follow it: on its side snap points, out of the face, their
+  X along the beam there (they turn and climb with the curve; before: level along its flattened direction, or the
+  game's own placement on its top).
 - Curve: a cubic Bezier now (a quadratic can't leave both ends square to their surfaces): handles along the two end
   directions, sized like a circular arc's ((4/3) tan(turn/4) x radius: a third of the distance when straight, two
   thirds for a half turn), so floor to floor is nearly a half circle and both end faces lie flat. Saved: end, two
@@ -269,12 +273,14 @@ pipes along a road's curve (answered on the issue). To add:
 Road fences and fence walls snap their start and end to the free ends of other fences (and fence walls), so a fence
 can be continued where another one stops, off the road too.
 
-## Wall attachments on straight slopes and bridges (asked 2026-12-08, not started)
-The game's wall attachments (conveyor / pipe / power wall mounts, wall holes, signs, lights...) snap onto the Side
-Slopes tool's straight walls (90°) and onto the arch bridges' walls and pillars, like they do on fence walls and the
-tunnel.
+## Wall attachments on straight slopes and bridges (asked 2026-12-08, built 2026-12-10, to test)
+Asked: no snap points, just following the curvature. The near-vertical faces under a road or an intersection (more
+than the slab's thickness below its top: the straight walls, the single arch's and the bridge's walls and pillars) are
+wall faces now (`FindRoadWallFace` in `FindWallFace`): the piece goes where it is aimed, flat on the face (its own
+normal there, so it follows the wall's curve) and upright. Wall attachments, signs, lights, pillars and the game's
+beams use it like the fence walls. The road's slab side, tops, undersides and sloped banks are left as they were.
 
-## Curved beams in Blueprint Road Mode (asked 2026-12-09, built 2026-12-10, to test)
+## Curved beams in Blueprint Road Mode (asked 2026-12-09, built 2026-12-10, tested OK)
 Seen: a curved beam in a Road Mode blueprint was repeated per tile as a rigid block (it isn't one of the pieces Road
 Mode bends). Now its course is bent with the road like the tunnel's feet: its frames (every 50 cm, with their ups) are
 taken into road space (`FRigid::BeamPts` / `BeamUps`); each tile's copy gets every point moved to its own place along

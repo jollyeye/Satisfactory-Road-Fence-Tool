@@ -1079,6 +1079,23 @@ const FRMGameBeamMesh& ARMBuildableCurvedBeam::GetGameBeamMesh(TSubclassOf<ARMBu
 			{
 				Out.TileTris.Add(T);
 			}
+			// Which triangles are the piece's end faces (facing straight along it, at its start or its end).
+			for (int32 T = 0; T + 2 < Out.TileTris.Num(); T += 3)
+			{
+				uint8 Cap = 0;
+				const FRMGameBeamMesh::FTileVert* V[3] = { &Out.TileVerts[Out.TileTris[T]], &Out.TileVerts[Out.TileTris[T + 1]], &Out.TileVerts[Out.TileTris[T + 2]] };
+				if (V[0]->Normal.Z < -0.9f && V[1]->Normal.Z < -0.9f && V[2]->Normal.Z < -0.9f
+					&& FMath::Max3(V[0]->Along, V[1]->Along, V[2]->Along) < 1.f)
+				{
+					Cap = 1; // start
+				}
+				else if (V[0]->Normal.Z > 0.9f && V[1]->Normal.Z > 0.9f && V[2]->Normal.Z > 0.9f
+					&& FMath::Min3(V[0]->Along, V[1]->Along, V[2]->Along) > L - 1.f)
+				{
+					Cap = 2; // end
+				}
+				Out.TileTriCap.Add(Cap);
+			}
 			Out.Source += TEXT(", bent piece by piece");
 		}
 		else
@@ -1261,9 +1278,17 @@ void ARMBuildableCurvedBeam::BuildMesh(const FRMGameBeamMesh& Beam, const TArray
 				const FVector Tg = Right * V.Tangent.X + Up * V.Tangent.Y + Fwd * V.Tangent.Z;
 				Out.AddVertex(Pos + Right * V.Pos.X + Up * V.Pos.Y, N, V.UV, Tg);
 			}
-			for (int32 T : Beam.TileTris)
+			for (int32 T = 0; T + 2 < Beam.TileTris.Num(); T += 3)
 			{
-				Out.Triangles.Add(First + T);
+				// The end faces between two pieces are inside the beam: only the beam's own two ends keep theirs.
+				const uint8 Cap = Beam.TileTriCap.IsValidIndex(T / 3) ? Beam.TileTriCap[T / 3] : 0;
+				if ((Cap == 1 && K > 0) || (Cap == 2 && K < Pieces - 1))
+				{
+					continue;
+				}
+				Out.Triangles.Add(First + Beam.TileTris[T]);
+				Out.Triangles.Add(First + Beam.TileTris[T + 1]);
+				Out.Triangles.Add(First + Beam.TileTris[T + 2]);
 			}
 		}
 		return;
