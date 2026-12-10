@@ -3,6 +3,7 @@
 #include "Buildables/RMBuildableRoad.h"
 #include "Buildables/RMBuildableFence.h"
 #include "Buildables/RMBuildableMarking.h"
+#include "Buildables/RMBuildableCurvedBeam.h"
 #include "Buildables/RMBuildableTunnel.h"
 #include "Buildables/RMBuildableBlueprintRoad.h"
 #include "RMRoadUtils.h"
@@ -41,6 +42,7 @@
 #include "FGDismantleInterface.h"
 #include "Components/BoxComponent.h"
 #include "Kismet/GameplayStatics.h"
+#include "Math/RotationMatrix.h"
 #include "Containers/Ticker.h"
 #include "Buildables/FGBuildableFactoryBuilding.h"
 #include "Buildables/FGBuildableWalkway.h"
@@ -147,6 +149,9 @@ namespace RMRoadTemplate
 			bool bTunnel = false;     // a tunnel arch along the arrow: its feet bent with the curve (1.5.0) ...
 			bool bTunnelFull = false; // ... and running the blueprint's whole length: one arch over the whole curve, stretched like the roads
 			TArray<FVector> TunnelL, TunnelR; // its feet in road space, a cross-section every metre
+			bool bBeam = false;       // a curved beam (1.8.0): its course bent with the curve, tile by tile ...
+			bool bBeamFull = false;   // ... or, running along the arrow over the blueprint's whole length: one beam over the whole curve
+			TArray<FVector> BeamPts, BeamUps; // its course in road space (points and their ups)
 			/** Preview: per tile, the copies of its spline meshes and their sources. */
 			TArray<TArray<TPair<TWeakObjectPtr<USplineMeshComponent>, TWeakObjectPtr<USplineMeshComponent>>>> SplineCopies;
 		};
@@ -1112,6 +1117,61 @@ namespace RMRoadTemplate
 								: R.bTunnelFull ? TEXT("stretched over the whole curve") : TEXT("repeated, bent with the curve"));
 						}
 					}
+					// A curved beam (1.8.0): its course bent with the curve (every point at its own place along the road,
+					// whatever way it runs); over the whole curve when it runs along the arrow over the whole blueprint.
+					if (const ARMBuildableCurvedBeam* Beam = Cast<ARMBuildableCurvedBeam>(Pair.Key.Get()))
+					{
+						TArray<FRMFrame> Own;
+						Beam->GetFrames(Own, 50.f);
+						if (Own.Num() >= 2)
+						{
+							for (const FRMFrame& F : Own)
+							{
+								R.BeamPts.Add(R.Rel.TransformPosition(F.Pos));
+								R.BeamUps.Add(R.Rel.TransformVectorNoScale(F.Up).GetSafeNormal());
+							}
+							const FVector Course = (R.BeamPts.Last() - R.BeamPts[0]).GetSafeNormal();
+							float XMin = TNumericLimits<float>::Max(), XMax = -TNumericLimits<float>::Max();
+							bool bStraight = FMath::Abs(Course.X) > 0.98f;
+							for (int32 I = 0; I < R.BeamPts.Num(); ++I)
+							{
+								XMin = FMath::Min(XMin, R.BeamPts[I].X - S.X0);
+								XMax = FMath::Max(XMax, R.BeamPts[I].X - S.X0);
+								if (I > 0 && FMath::Abs((R.BeamPts[I] - R.BeamPts[I - 1]).GetSafeNormal().X) < 0.9f)
+								{
+									bStraight = false; // turns away from the arrow somewhere: bent tile by tile only
+								}
+							}
+							R.bBeam = true;
+							R.bBeamFull = bStraight && XMin <= 100.f && XMax >= S.L - 100.f;
+							if (R.bBeamFull && Course.X < 0.f)
+							{
+								Algo::Reverse(R.BeamPts); // runs with the arrow (the same beam)
+								Algo::Reverse(R.BeamUps);
+							}
+							R.bBentPreview = true;
+							FStretch Mark;
+							Mark.bRigidCount = !R.bBeamFull;
+							Mark.bFull = R.bBeamFull;
+							Mark.XMin = XMin;
+							Mark.XMax = XMax;
+							const int32 MarkIndex = S.Stretches.Add(Mark);
+							R.MarkStretch = MarkIndex;
+							for (USceneComponent* C : Children)
+							{
+								UProceduralMeshComponent* Proc = Cast<UProceduralMeshComponent>(C);
+								if (Proc && Proc->IsVisible() && Proc->GetNumSections() > 0)
+								{
+									FBent& B = S.Bents.AddDefaulted_GetRef();
+									B.Src = Proc;
+									B.Rel = Proc->GetComponentTransform().GetRelativeTransform(S.RoadT);
+									B.Stretch = MarkIndex;
+								}
+							}
+						}
+						UE_LOG(LogRoadMaker, Verbose, TEXT("Road Mode: curved beam %s: %s"), *Beam->GetName(),
+							!R.bBeam ? TEXT("no course, repeated as it is") : R.bBeamFull ? TEXT("stretched over the whole curve") : TEXT("repeated, bent with the curve"));
+					}
 					++Repeated;
 				}
 				// The blueprint's own rigid preview goes away while drawing.
@@ -1742,6 +1802,80 @@ namespace RMRoadTemplate
 			Tunnel->SetShape(L, Rt, Tunnel->GetArcDeg());
 		}
 
+		/** A point of the blueprint (road space) moved onto tile K of the curve, with an up (road space) turned with it. */
+		FVector MapBeamPoint(const FState& S, const FVector& P, float Along, FVector& InOutUp)
+		{
+			const FRMFrame F = FrameAt(S.Frames, Along);
+			InOutUp = (F.Fwd * InOutUp.X + F.Right * InOutUp.Y + F.Up * InOutUp.Z).GetSafeNormal();
+			return F.Pos + F.Right * (P.Y - S.Yc) + F.Up * (P.Z - S.Zb);
+		}
+
+		/** A repeated curved beam moved onto tile K (Target: where its actor goes): its course bent along the curve. */
+		void BendBeam(const FState& S, const FRigid& R, int32 K, ARMBuildableCurvedBeam* Beam, const FTransform& Target)
+		{
+			TArray<FVector> Pts, Ups;
+			for (int32 I = 0; I < R.BeamPts.Num(); ++I)
+			{
+				FVector Up = R.BeamUps[I];
+				const FVector W = MapBeamPoint(S, R.BeamPts[I], (R.BeamPts[I].X - S.X0) + K * S.L, Up);
+				Pts.Add(Target.InverseTransformPosition(W));
+				Ups.Add(Target.InverseTransformVectorNoScale(Up));
+			}
+			Beam->SetPath(Pts, Ups);
+			TArray<FRMFrame> Frames;
+			ARMBuildableCurvedBeam::SamplePathFrames(Pts, Ups, Frames, 100.f);
+			Beam->SetCostMultiplier(ARMBuildableCurvedBeam::CostUnits(Frames.Num() > 0 ? Frames.Last().Dist : 0.f));
+		}
+
+		/** The blueprint's course of a full-length curved beam at X (road space; its points sorted along X). */
+		void BeamPointAt(const FRigid& R, float X, FVector& OutP, FVector& OutUp)
+		{
+			const TArray<FVector>& P = R.BeamPts;
+			if (X <= P[0].X)
+			{
+				OutP = P[0];
+				OutUp = R.BeamUps[0];
+				return;
+			}
+			for (int32 I = 1; I < P.Num(); ++I)
+			{
+				if (X <= P[I].X)
+				{
+					const float F = FMath::Clamp((X - P[I - 1].X) / FMath::Max(P[I].X - P[I - 1].X, 1.f), 0.f, 1.f);
+					OutP = FMath::Lerp(P[I - 1], P[I], F);
+					OutUp = FMath::Lerp(R.BeamUps[I - 1], R.BeamUps[I], F).GetSafeNormal();
+					return;
+				}
+			}
+			OutP = P.Last();
+			OutUp = R.BeamUps.Last();
+		}
+
+		/** A full-length curved beam over the whole drawn curve (world): its blueprint course, stretched like the roads. */
+		void PlanFullBeam(const FState& S, const FRigid& R, TArray<FVector>& OutPts, TArray<FVector>& OutUps)
+		{
+			OutPts.Reset();
+			OutUps.Reset();
+			if (S.Frames.Num() < 2 || R.BeamPts.Num() < 2)
+			{
+				return;
+			}
+			const float Len = FMath::Min(S.Frames.Last().Dist, S.L * MaxTiles);
+			const int32 NFull = FMath::Clamp(FMath::RoundToInt(Len / S.L), 1, MaxTiles);
+			const float Scale = Len / (NFull * S.L);
+			// At most 501 points (what the beam keeps and sends): 1 m apart, further on long curves.
+			const int32 Steps = FMath::Clamp(FMath::CeilToInt(Len / 100.f), 1, 500);
+			for (int32 I = 0; I <= Steps; ++I)
+			{
+				const float D = Len * I / Steps;
+				const float InTile = D / Scale - FMath::Min(FMath::FloorToFloat(D / Scale / S.L), float(NFull - 1)) * S.L;
+				FVector Pb, Up;
+				BeamPointAt(R, S.X0 + InTile, Pb, Up);
+				OutPts.Add(MapBeamPoint(S, Pb, D, Up));
+				OutUps.Add(Up);
+			}
+		}
+
 		int32 MakePlans(AFGBlueprintHologram* Self, const FState& S, TArray<FPlan>& Plans, TMap<TSubclassOf<UFGItemDescriptor>, int32>& Cost)
 		{
 			Plans.Reset();
@@ -1850,7 +1984,7 @@ namespace RMRoadTemplate
 						PieceCost(Self, B, Amounts);
 						for (const FItemAmount& Stack : Amounts)
 						{
-							if (R.bSplineFull || R.bTunnelFull)
+							if (R.bSplineFull || R.bTunnelFull || R.bBeamFull)
 							{
 								continue; // paid below, by its length over the whole curve
 							}
@@ -1887,6 +2021,27 @@ namespace RMRoadTemplate
 				for (const FItemAmount& A : Amounts)
 				{
 					Cost.FindOrAdd(A.ItemClass) += FMath::CeilToInt(A.Amount * Total / R.SplineLen - 0.01f);
+				}
+			}
+			// Full-length curved beams, one over the whole curve: paid by their length there (per 4 m, like the game's beams).
+			for (const FRigid& R : S.Rigids)
+			{
+				const ARMBuildableCurvedBeam* Beam = Cast<ARMBuildableCurvedBeam>(R.Buildable.Get());
+				if (!Beam || !R.bBeamFull)
+				{
+					continue;
+				}
+				TArray<FVector> Pts, Ups;
+				PlanFullBeam(S, R, Pts, Ups);
+				TArray<FRMFrame> Frames;
+				ARMBuildableCurvedBeam::SamplePathFrames(Pts, Ups, Frames, 100.f);
+				const int32 Units = ARMBuildableCurvedBeam::CostUnits(Frames.Num() > 0 ? Frames.Last().Dist : 0.f);
+				TArray<FItemAmount> Amounts;
+				PieceCost(Self, const_cast<ARMBuildableCurvedBeam*>(Beam), Amounts);
+				const int32 Own = FMath::Max(1, Beam->GetCostMultiplier());
+				for (const FItemAmount& A : Amounts)
+				{
+					Cost.FindOrAdd(A.ItemClass) += FMath::CeilToInt(float(A.Amount) / Own * Units - 0.01f);
 				}
 			}
 			// Full-length tunnels, one arch over the whole curve: paid by its shell.
@@ -2028,7 +2183,7 @@ namespace RMRoadTemplate
 		{
 			for (const FRigid& R : S.Rigids)
 			{
-				if ((R.bSplineFull || R.bTunnelFull) && R.Buildable.IsValid())
+				if ((R.bSplineFull || R.bTunnelFull || R.bBeamFull) && R.Buildable.IsValid())
 				{
 					return true;
 				}
@@ -2723,7 +2878,7 @@ namespace RMRoadTemplate
 							break;
 						}
 					}
-					if (Match && (Match->bSplineFull || Match->bTunnelFull))
+					if (Match && (Match->bSplineFull || Match->bTunnelFull || Match->bBeamFull))
 					{
 						// Rebuilt over the whole curve instead: this copy never finishes spawning.
 						GSuppressed.Add(B);
@@ -2781,6 +2936,14 @@ namespace RMRoadTemplate
 									Path->SetSplinePointsAndValidatePath(Bent);
 								}
 							}
+						}
+					}
+					// A curved beam: its course follows the curve (before it begins play, which builds its mesh).
+					if (Match && Match->bBeam && !Match->bBeamFull)
+					{
+						if (ARMBuildableCurvedBeam* Beam = Cast<ARMBuildableCurvedBeam>(B))
+						{
+							BendBeam(S, *Match, K, Beam, Target);
 						}
 					}
 					// A tunnel along the arrow: its feet follow the curve (before it begins play, which builds its mesh).
@@ -3221,6 +3384,49 @@ namespace RMRoadTemplate
 					Proxy->RegisterBuildable(New);
 				}
 				Built += New ? 1 : 0;
+			}
+
+			// Full-length curved beams: one over the whole curve, with the blueprint's paint.
+			for (const FRigid& R : S.Rigids)
+			{
+				ARMBuildableCurvedBeam* Source = Cast<ARMBuildableCurvedBeam>(R.Buildable.Get());
+				if (!Source || !R.bBeamFull)
+				{
+					continue;
+				}
+				TArray<FVector> Pts, Ups;
+				PlanFullBeam(S, R, Pts, Ups);
+				if (Pts.Num() < 2)
+				{
+					continue;
+				}
+				const FVector Fwd0 = (Pts[1] - Pts[0]).GetSafeNormal();
+				const FTransform T(FRotationMatrix::MakeFromXZ(Fwd0, Ups[0]).ToQuat(), Pts[0]);
+				ARMBuildableCurvedBeam* New = World->SpawnActorDeferred<ARMBuildableCurvedBeam>(Source->GetClass(), T, nullptr, nullptr,
+					ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+				if (!New)
+				{
+					continue;
+				}
+				for (int32 I = 0; I < Pts.Num(); ++I)
+				{
+					Pts[I] = T.InverseTransformPosition(Pts[I]);
+					Ups[I] = T.InverseTransformVectorNoScale(Ups[I]);
+				}
+				New->SetBuiltWithRecipe(Source->GetBuiltWithRecipe());
+				New->SetCustomizationData_Native(Source->GetCustomizationData_Native());
+				New->SetPath(Pts, Ups);
+				TArray<FRMFrame> Frames;
+				ARMBuildableCurvedBeam::SamplePathFrames(Pts, Ups, Frames, 100.f);
+				New->SetCostMultiplier(ARMBuildableCurvedBeam::CostUnits(Frames.Num() > 0 ? Frames.Last().Dist : 0.f));
+				UGameplayStatics::FinishSpawningActor(New, T);
+				if (Proxy)
+				{
+					New->SetBlueprintProxy(Proxy);
+					Proxy->RegisterBuildable(New);
+				}
+				++Built;
+				UE_LOG(LogRoadMaker, Verbose, TEXT("Road Mode: curved beam %s over the whole curve, %d points"), *New->GetName(), Pts.Num());
 			}
 
 			// Full-length tunnels: one arch over the whole curve, with the blueprint's paint and arc.

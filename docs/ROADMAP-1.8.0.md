@@ -274,7 +274,12 @@ The game's wall attachments (conveyor / pipe / power wall mounts, wall holes, si
 Slopes tool's straight walls (90°) and onto the arch bridges' walls and pillars, like they do on fence walls and the
 tunnel.
 
-## Curved beams in Blueprint Road Mode (asked 2026-12-09, not started)
-Check what happens to curved beams inside a blueprint placed with Road Mode (the blueprint bent along a road): they are
-our own buildables (shape saved in actor space), so they may need the same treatment as other Road Maker pieces in
-Road Mode (bending their path with the layout, or at least keeping them whole and in place).
+## Curved beams in Blueprint Road Mode (asked 2026-12-09, built 2026-12-10, to test)
+Seen: a curved beam in a Road Mode blueprint was repeated per tile as a rigid block (it isn't one of the pieces Road
+Mode bends). Now its course is bent with the road like the tunnel's feet: its frames (every 50 cm, with their ups) are
+taken into road space (`FRigid::BeamPts` / `BeamUps`); each tile's copy gets every point moved to its own place along
+the curve (across and up by the curve's frame there) and its up turned with it, built as a path (`BendBeam`,
+`SetPath`, cost by its bent length). A beam running along the arrow (no piece of it turning more than ~25 degrees
+away) over the blueprint's whole length: one beam over the whole curve, stretched like the roads (`PlanFullBeam`, at
+most 501 points; the copies are dropped, paid by its length). Preview: its mesh bent point by point (`FBent`), as
+for tunnels. Log (Verbose): "Road Mode: curved beam ...".
