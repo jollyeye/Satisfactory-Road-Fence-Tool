@@ -1,7 +1,7 @@
 # Road Maker 1.8.0 roadmap
 
 Started 2026-12-08, after 1.7.0 (released 2026-12-07) and 1.7.1 (fixes #14, #17, #19; street lights wired in Road Mode).
-Feature requests from GitHub issues; nothing built yet.
+Released 2026-12-10 (version, changelog and page in commit "Release 1.8.0"). Feature requests from GitHub issues.
 
 ## Side slopes: more kinds (issue #16)
 computerjunkie7410 (2026-12-07): a raised road where the ground is too far below gets no bank (red lines: more than
