@@ -109,6 +109,9 @@ protected:
 	 * road's curve (its offset line).
 	 */
 	bool SnapToRoadEndPoint(const FHitResult& hitResult);
+	/** The start or end within 1 m of another fence's end (1.8.0): on that end's base point, carrying on from it (start)
+	 *  or arriving into it (end), with its slope. */
+	bool SnapToFenceEnd(const FHitResult& hitResult);
 	TWeakObjectPtr<class ARMBuildableRoad> mStartEndRoad;
 	int32 mStartEndIndex = -1;
 };

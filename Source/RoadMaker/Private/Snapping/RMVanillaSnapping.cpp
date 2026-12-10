@@ -3249,13 +3249,45 @@ namespace
 	 * arch's and the bridge's walls and pillars. No snap points: the piece goes where it is aimed, flat on the face and
 	 * upright, following the wall where it curves (the face's own normal there). The road's slab side is left to the game.
 	 */
-	bool FindRoadWallFace(const FHitResult& Hit, FWallFace& Out)
+	/** Set while placing a fan or vent (they also go under roads, arches and bridges: FindRoadWallFace). */
+	bool GCeilingPiece = false;
+
+	bool FindRoadWallFace(const FHitResult& Hit, FWallFace& Out, bool bCeilings = false)
 	{
+		AActor* Actor = Hit.GetActor();
+		if (bCeilings && Hit.ImpactNormal.Z < -0.3f && (Cast<ARMBuildableRoad>(Actor) || Cast<ARMBuildableIntersection>(Actor)))
+		{
+			// Ceiling pieces (large vents, fans) under a road, an arch or a bridge, like the pillars hanging there: flat
+			// on the underside where aimed, its top along the road (1.8.0).
+			FVector Fwd = Actor->GetActorForwardVector();
+			if (const ARMBuildableRoad* Road = Cast<ARMBuildableRoad>(Actor))
+			{
+				TArray<FRMFrame> Frames;
+				Road->GetWorldFrames(Frames, 100.f);
+				float Best = TNumericLimits<float>::Max();
+				for (const FRMFrame& F : Frames)
+				{
+					const float D = FVector::DistSquared2D(F.Pos, Hit.ImpactPoint);
+					if (D < Best)
+					{
+						Best = D;
+						Fwd = F.Fwd;
+					}
+				}
+			}
+			Out.Normal = Hit.ImpactNormal.GetSafeNormal();
+			Out.Location = Hit.ImpactPoint;
+			Out.Up = (Fwd - Out.Normal * FVector::DotProduct(Fwd, Out.Normal)).GetSafeNormal();
+			Out.Fwd = Fwd.GetSafeNormal2D();
+			Out.Slope = 0.f;
+			Out.Depth = 0.f;
+			Out.bOriented = true;
+			return !Out.Up.IsNearlyZero();
+		}
 		if (FMath::Abs(Hit.ImpactNormal.Z) > 0.5f)
 		{
 			return false; // a top, an underside, a sloped bank
 		}
-		AActor* Actor = Hit.GetActor();
 		float Below = 0.f, Slab = 0.f;
 		if (const ARMBuildableRoad* Road = Cast<ARMBuildableRoad>(Actor))
 		{
@@ -3399,7 +3431,7 @@ namespace
 		}
 		if (Cast<ARMBuildableRoad>(Hit.GetActor()) || Cast<ARMBuildableIntersection>(Hit.GetActor()))
 		{
-			return FindRoadWallFace(Hit, Out);
+			return FindRoadWallFace(Hit, Out, bAttachment && GCeilingPiece);
 		}
 		// The sign gantry: flat on the face you aim at, on the beam or a column, snap points every 2 m.
 		if (ARMBuildableGantry* Gantry = Cast<ARMBuildableGantry>(Hit.GetActor()))
@@ -3688,7 +3720,11 @@ namespace
 	bool PlaceAttachmentOnWall(TScope& Scope, THologram* Hologram, const FHitResult& Hit)
 	{
 		FWallFace Face;
-		if (!Hologram->GetWorld() || !FindWallFace(Hit, Face, true))
+		const FString BuildName = Hologram->GetBuildClass() ? Hologram->GetBuildClass()->GetName() : FString();
+		GCeilingPiece = BuildName.Contains(TEXT("Vent")) || BuildName.Contains(TEXT("Fan"));
+		const bool bFound = Hologram->GetWorld() && FindWallFace(Hit, Face, true);
+		GCeilingPiece = false;
+		if (!bFound)
 		{
 			GAttachOnWall.Remove(Hologram);
 			return false;

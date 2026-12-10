@@ -1,4 +1,6 @@
 #include "Holograms/RMFenceHologram.h"
+#include "Engine/OverlapResult.h"
+#include "Engine/World.h"
 #include "Buildables/RMBuildableSignWall.h"
 #include "Holograms/RMHologramLook.h"
 #include "Holograms/RMDisqualifiers.h"
@@ -31,10 +33,15 @@ bool ARMFenceHologram::TrySnapToRoadEnd(const FHitResult& hitResult)
 	// Edge mode only makes sense before a free fence has been started.
 	if (mStep != 0)
 	{
-		return SnapToRoadEndPoint(hitResult) || SnapToFoundationGrid(hitResult);
+		return SnapToFenceEnd(hitResult) || SnapToRoadEndPoint(hitResult) || SnapToFoundationGrid(hitResult);
 	}
 	mStartEndRoad = nullptr;
 	mStartEndIndex = -1;
+	// Another fence's end within 1 m: carry on from it (1.8.0), unless the snap key is held (its own modes).
+	if (!mSnapToGuideLines && SnapToFenceEnd(hitResult))
+	{
+		return true;
+	}
 	// A free fence's start on a road end point (1 m steps); with the snap key held, aiming at a road is edge mode.
 	if (!mSnapToGuideLines && SnapToRoadEndPoint(hitResult))
 	{
@@ -162,6 +169,88 @@ bool ARMFenceHologram::TrySnapToRoadEnd(const FHitResult& hitResult)
 	mOnRoadEdge = true;
 	mOnRoadOrCurb = true;
 	SetWorldPoints(Edge);
+	return true;
+}
+
+bool ARMFenceHologram::SnapToFenceEnd(const FHitResult& hitResult)
+{
+	UWorld* World = GetWorld();
+	if (!World || !hitResult.bBlockingHit)
+	{
+		return false;
+	}
+	// Fences near the aim (any kind: a wall may carry on from a road fence's end too).
+	TArray<FOverlapResult> Overlaps;
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(RMFenceEndSnap), false, this);
+	World->OverlapMultiByObjectType(Overlaps, hitResult.Location, FQuat::Identity, FCollisionObjectQueryParams(FCollisionObjectQueryParams::AllObjects),
+		FCollisionShape::MakeSphere(300.f), Params);
+	constexpr float Reach = 100.f; // within 1 m of the end's base point
+	float Best = Reach;
+	FVector BestPoint = FVector::ZeroVector, BestOut = FVector::ForwardVector;
+	TSet<AActor*> Seen;
+	for (const FOverlapResult& O : Overlaps)
+	{
+		ARMBuildableFence* Other = Cast<ARMBuildableFence>(O.GetActor());
+		if (!Other || Seen.Contains(Other) || Other == mReplaceTarget)
+		{
+			continue;
+		}
+		Seen.Add(Other);
+		TArray<FRMSplinePoint> Points;
+		Other->GetWorldSplinePoints(Points);
+		if (Points.Num() < 2)
+		{
+			continue;
+		}
+		for (int32 Which = 0; Which < 2; ++Which)
+		{
+			const FRMSplinePoint& Pt = Which == 0 ? Points[0] : Points.Last();
+			// Out of the fence at this end, with its slope.
+			FVector Out = Pt.Tangent.GetSafeNormal() * (Which == 0 ? -1.f : 1.f);
+			if (Out.IsNearlyZero())
+			{
+				Out = ((Which == 0 ? Points[0].Location - Points[1].Location : Points.Last().Location - Points[Points.Num() - 2].Location)).GetSafeNormal();
+			}
+			const float D = FVector::Dist(hitResult.Location, Pt.Location);
+			if (D < Best)
+			{
+				Best = D;
+				BestPoint = Pt.Location;
+				BestOut = Out;
+			}
+		}
+	}
+	if (Best >= Reach)
+	{
+		return false;
+	}
+	if (mStep == 0)
+	{
+		// Carrying on out of the other fence (or back along it, whichever is nearer the view; the wheel turns it).
+		FVector View = hitResult.TraceEnd - hitResult.TraceStart;
+		View.Z = 0.f;
+		const FVector Flat = FVector(BestOut.X, BestOut.Y, 0.f).GetSafeNormal();
+		const bool bOn = FVector::DotProduct(View, Flat) >= 0.f;
+		mStart = BestPoint;
+		const float Yaw = GetStepScrollYaw();
+		if (FMath::IsNearlyZero(Yaw) && bOn)
+		{
+			mStartDir = BestOut; // straight on, with the other fence's slope
+			mStartSnapped = true;
+		}
+		else
+		{
+			mStartDir = (bOn ? Flat : -Flat).RotateAngleAxis(Yaw, FVector::UpVector);
+			mStartSnapped = false;
+		}
+		UpdateCurve();
+		return true;
+	}
+	// Arriving into the other fence's end, along its direction there.
+	mEnd = BestPoint;
+	mEndDir = -BestOut;
+	mEndSnapped = true;
+	UpdateCurve();
 	return true;
 }
 

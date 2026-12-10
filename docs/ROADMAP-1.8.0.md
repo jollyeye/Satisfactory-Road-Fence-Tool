@@ -269,9 +269,11 @@ pipes along a road's curve (answered on the issue). To add:
 - Possibly: snap points along a road's edges for the game's belts and pipes, so a belt drawn from one to the next
   follows the road.
 
-## Fences snap to other fence ends (asked 2026-12-08, not started)
-Road fences and fence walls snap their start and end to the free ends of other fences (and fence walls), so a fence
-can be continued where another one stops, off the road too.
+## Fences snap to other fence ends (asked 2026-12-08, built 2026-12-10, to test)
+A fence's start or end within 1 m of another fence's end (any kind) goes on that end's base point
+(`ARMFenceHologram::SnapToFenceEnd`, fences found by an overlap of 3 m round the aim): the start carries straight on out
+of it with its slope (or back along it, whichever is nearer the view; the wheel turns it, then level), the end arrives
+into it along its direction. Not while the snap key is held (its own modes: replace, stack, road edges).
 
 ## Wall attachments on straight slopes and bridges (asked 2026-12-08, built 2026-12-10, to test)
 Asked: no snap points, just following the curvature. The near-vertical faces under a road or an intersection (more
@@ -279,6 +281,9 @@ than the slab's thickness below its top: the straight walls, the single arch's a
 wall faces now (`FindRoadWallFace` in `FindWallFace`): the piece goes where it is aimed, flat on the face (its own
 normal there, so it follows the wall's curve) and upright. Wall attachments, signs, lights, pillars and the game's
 beams use it like the fence walls. The road's slab side, tops, undersides and sloped banks are left as they were.
+- 2026-12-10: tested OK; large vents (and fans) didn't line up under a bridge arch like the pillars: they now also go on
+  the underside of roads, arches and bridges, flat where aimed, their top along the road (`FindRoadWallFace` ceiling
+  case, only for fans and vents).
 
 ## Curved beams in Blueprint Road Mode (asked 2026-12-09, built 2026-12-10, tested OK)
 Seen: a curved beam in a Road Mode blueprint was repeated per tile as a rigid block (it isn't one of the pieces Road
