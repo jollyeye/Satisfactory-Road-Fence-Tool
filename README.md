@@ -9,7 +9,7 @@ the game's paths, tracks, poles, signs and foundations.
 **Download / install:** [ficsit.app](https://ficsit.app/mod/RoadMaker) (use the Satisfactory Mod
 Manager). Current version: **1.6.0**, for Satisfactory 1.2 (build 520140 or newer) with SML 3.12.1.
 
-![A tractor on a glowing cyberpunk road beside an asphalt road with lane text and a lane arrow, chain-link fence, guard rails, street lights, a boom barrier across the road, chevrons, direction signs and a tunnel arch](docs/screenshots/intro-1.6.jpg)
+![A tractor on a glowing cyberpunk road beside an asphalt road with lane text and a lane arrow, guard rails, chain-link fences, street lights, an orange curved beam along an arch bridge, a chevron wall, direction signs and a tunnel arch](docs/screenshots/intro-1.8.jpg)
 
 ## Features
 

@@ -15,7 +15,7 @@ Curved roads with lane lines, side slopes and bridges, intersections, road tools
 
 Roads, intersections and road fences unlock in the **Road Maker** milestone in Tier 1; roads and intersections are **free to build**. The fence walls unlock with the game's own progression (see below).
 
-![A tractor on a glowing cyberpunk road beside an asphalt road with lane text and a lane arrow, chain-link fence, guard rails, street lights, a boom barrier across the road, chevrons, direction signs and a tunnel arch](https://raw.githubusercontent.com/jollyeye/Satisfactory-Road-Fence-Tool/main/docs/screenshots/intro-1.6.jpg)
+![A tractor on a glowing cyberpunk road beside an asphalt road with lane text and a lane arrow, guard rails, chain-link fences, street lights, an orange curved beam along an arch bridge, a chevron wall, direction signs and a tunnel arch](https://raw.githubusercontent.com/jollyeye/Satisfactory-Road-Fence-Tool/main/docs/screenshots/intro-1.8.jpg)
 
 ![Road Maker in the build menu: roads 1 to 4 wide, intersection, Gap Fill, walking paths, fences and the Sign Gantry](https://raw.githubusercontent.com/jollyeye/Satisfactory-Road-Fence-Tool/main/docs/screenshots/build-menu-1.4.png)
 
