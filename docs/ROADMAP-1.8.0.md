@@ -278,6 +278,8 @@ into it along its direction. Not while the snap key is held (its own modes: repl
   end and its direction come from the other fence's frames (its curve there, not its spline point's tangent), the
   start carries straight on (the wheel no longer turns it while snapped), and the aim snaps within 1 m of the end's
   whole upright edge, base to top.
+- 2026-12-10: the start flipped direction with the camera (it picked straight on or back by the view): now always
+  straight on out of the other fence.
 
 ## Wall attachments on straight slopes and bridges (asked 2026-12-08, built 2026-12-10, to test)
 Asked: no snap points, just following the curvature. The near-vertical faces under a road or an intersection (more

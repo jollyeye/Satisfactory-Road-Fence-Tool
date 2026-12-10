@@ -225,12 +225,9 @@ bool ARMFenceHologram::SnapToFenceEnd(const FHitResult& hitResult)
 	}
 	if (mStep == 0)
 	{
-		// Carrying straight on out of the other fence, with its slope (or back along it, whichever is nearer the view).
-		FVector View = hitResult.TraceEnd - hitResult.TraceStart;
-		View.Z = 0.f;
-		const bool bOn = FVector::DotProduct(View, FVector(BestOut.X, BestOut.Y, 0.f)) >= 0.f;
+		// Always carrying straight on out of the other fence, with its slope (not by the view: it flipped with the camera).
 		mStart = BestPoint;
-		mStartDir = bOn ? BestOut : -BestOut;
+		mStartDir = BestOut;
 		mStartSnapped = true;
 		UpdateCurve();
 		return true;
