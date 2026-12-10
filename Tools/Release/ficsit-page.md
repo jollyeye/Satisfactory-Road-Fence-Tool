@@ -7,11 +7,11 @@ Road Maker
 RoadMaker
 
 ## Short description (max 128 characters)
-Curved roads with lane lines, side slopes, intersections, road tools, fences, walls, tunnel arches, a gantry and boom barriers.
+Curved roads with lane lines, side slopes and bridges, intersections, road tools, fences, walls, tunnels and curved beams.
 
 ## Full description (paste as Markdown)
 
-**Road Maker** adds real roads to Satisfactory: curved roads in asphalt, concrete blocks or cyberpunk, lane lines, arrows, numbers, vehicle icons and text in any language you paint in the customizer, tools to cut, join, split, merge, reshape and round off roads and fences, side slopes that bank raised roads down to the terrain, a sign gantry across whole carriageways, tunnel arches, a boom barrier that stops self-driving vehicles, intersections that join up to six roads, fences and 4 m and 1 m fence walls that follow the road edge, one-click vehicle paths and railway tracks along the lanes, and your roads drawn on the map.
+**Road Maker** adds real roads to Satisfactory: curved roads in asphalt, concrete blocks or cyberpunk, lane lines, arrows, numbers, vehicle icons and text in any language you paint in the customizer, tools to cut, join, split, merge, reshape and round off roads and fences, side slopes, straight walls and arch bridges under raised roads, curved versions of the game's beams, a sign gantry across whole carriageways, tunnel arches, a boom barrier that stops self-driving vehicles, intersections that join up to six roads, fences and 4 m and 1 m fence walls that follow the road edge, one-click vehicle paths and railway tracks along the lanes, and your roads drawn on the map.
 
 Roads, intersections and road fences unlock in the **Road Maker** milestone in Tier 1; roads and intersections are **free to build**. The fence walls unlock with the game's own progression (see below).
 
@@ -53,9 +53,15 @@ Roads, intersections and road fences unlock in the **Road Maker** milestone in T
 - Lines, paint, markings, fences and paths are kept. A green outline shows what will be joined or merged.
 
 ### Side Slopes (Road Tools)
-- Banks a raised road, walking path or intersection down to the terrain (1 : 1.5, cement blocks, solid to walk and drive on), so roads on fill look built into the landscape.
-- Aim at a road side or an intersection curb: a cyan cage shows the bank it gets, click adds it; aim at a bank (red cage) to remove it. Hold the snap key for both sides / all curbs.
-- The banks stand on the terrain and rocks; plants, resource nodes and buildings don't stop them; banks of roads side by side run into each other. Where the ground is more than 8 m below, that side gets none (red lines). The space under the road is closed.
+- Banks a raised road, walking path or intersection down to the terrain, so roads on fill look built into the landscape. Build modes:
+  - **Normal slope (34°)**: 1 : 1.5, down to 8 m.
+  - **Steep slope (53°)**: 1 : 0.75, down to 16 m.
+  - **Straight wall (90°)**: straight down to the ground, as deep as needed (up to 100 m); refused where nothing solid is below.
+  - **Single arch** (roads): a flat arch from end to end under the road, growing with its length; both sides.
+  - **Arch bridge** (roads): arches on pillars down to the terrain, their spacing and thickness from the road's height; a pillar that can't reach the ground is skipped and the arch spans on; cut bridges meet on half pillars.
+- Aim at a road side or an intersection curb: a cyan cage shows the bank it gets, click adds it; aim at a bank of the same kind (red cage) to remove it, of another kind to change it. Hold the snap key for both sides / all curbs.
+- Banks and walls go through rocks to the terrain; plants, resource nodes and buildings don't stop them; banks of roads side by side run into each other. The space under the road is closed.
+- Wall attachments, signs, lights, pillars and beams go on the straight walls, arch walls and pillars where you aim, following their curve; vents, fans, signs, wall outlets and wall supports hang under roads and arches.
 - Cut, adjusted and copied roads keep their banks and measure them again. Free.
 
 ### Boom Barrier
@@ -75,6 +81,13 @@ Roads, intersections and road fences unlock in the **Road Maker** milestone in T
 - Ceiling lights, the belt ceiling mount and wall outlets hang inside it; signs, wall attachments, pillars and beams snap to nine points around the arch, inside and outside.
 - Satisfactory can't dig into the ground, so it's a covered road: bury it with foundations, or end it at a cliff.
 
+### Curved Beams
+- Curved versions of the game's **Painted Beam, H-Beam, Cross Beam, Metal Beam, Round Concrete Beam, Braided Cable, Braided Cable Cluster and Shelf Beam**, in the game's own model, material and paint, next to the game's beams in the build menu. Up to 1 km long; cost per 4 m like the game's beams.
+- **Default (two clicks):** click a surface for the base (the beam leaves it straight out; scroll turns it), then a surface for the end (it arrives straight into it; scroll turns it). It curves smoothly between them: floor to floor makes a half circle; if the ends are turned differently it twists evenly, the shortest way round. H and the nudge keys move each end along the surface or in and out of it.
+- **Follow the Curve:** aim at a road (its top every 1 m across, out to its edges, or the arch under it), a fence wall (every 1 m in height), an intersection curb or a tunnel (along it, every eighth of its arch, or the arch at its end): the beam follows it, one click builds it. Scroll rolls it; H and the nudge keys move it sideways and up or down.
+- **Snapping:** the ends snap to beam ends (curved and the game's), a 1 m grid on foundations, walls and beams, beam connectors and supports, road ends every 1 m, fence walls and tunnels. The game's beams, beam supports and connectors snap to curved beams (connectors slide along them); wall attachments, signs and pillars snap to their sides every 1 m (45° turns).
+- In **Road Mode** blueprints curved beams bend with the road.
+
 ### Sign backgrounds
 - **Chevrons Left** and **Chevrons Right** in the sign editor's Backgrounds, for every sign: curve warnings in the sign's own colours.
 
@@ -90,7 +103,7 @@ Roads, intersections and road fences unlock in the **Road Maker** milestone in T
 ### Fences
 - **Guard Rail** (a shaped steel beam in the game's H-beam material, paintable with swatches, on chrome posts), **Cement Blocks** (the concrete road's concrete, block joints, rounded edges) and **Metal Grid Fence** (chrome posts and a woven chain-link mesh).
 - Aim at a road: the fence follows the whole edge on the side you look at, facing the road. On an intersection it follows the curb.
-- Free placement anywhere, snapping to the foundation grid, and to points every 1 m across road ends, intersection ends and joints. Started on one end of a road and ended on its other end, the same distance from its middle, the fence follows the road's curve.
+- Free placement anywhere, snapping to the foundation grid, to points every 1 m across road ends, intersection ends and joints, and to the ends of other fences (within 1 m, carrying on from them). Started on one end of a road and ended on its other end, the same distance from its middle, the fence follows the road's curve.
 
 ### Fence Walls — Walls › Fence Walls
 ![A steel fence wall, a steel mesh fence wall and a sign wall along a curved road over a hill](https://raw.githubusercontent.com/jollyeye/Satisfactory-Road-Fence-Tool/main/docs/screenshots/fence-walls-1.4.jpg)
@@ -115,10 +128,10 @@ Roads, intersections and road fences unlock in the **Road Maker** milestone in T
 ![A road blueprint in the blueprint designer, and the same blueprint laid along a curve with Road Mode](https://raw.githubusercontent.com/jollyeye/Satisfactory-Road-Fence-Tool/main/docs/screenshots/blueprint-road-mode.jpg)
 
 - A new build mode on any blueprint: click twice like a road and the blueprint is laid along the curve you draw, its arrow pointing the way.
-- Roads, walking paths, fences, fence walls, tunnel arches, lane markings, belts, pipes, rails, hypertubes and vehicle paths running along the arrow bend with the curve; everything else repeats along it. Architecture pieces (walls, beams, pillars, roofs...) tilt with the road; buildings, machines, poles and the Foundations tab stay level.
+- Roads, walking paths, fences, fence walls, tunnel arches, lane markings, belts, pipes, rails, hypertubes and vehicle paths running along the arrow bend with the curve, and curved beams in any direction; everything else repeats along it. Architecture pieces (walls, beams, pillars, roofs...) tilt with the road; buildings, machines, poles and the Foundations tab stay level.
 - A tile is as long as the blueprint's content, not the designer box.
 - Belts, pipes, rails, hypertubes and vehicle paths are joined from tile to tile and to the next placement; power poles and street lights without wires are wired along.
-- Each placement leaves a Blueprint Road (a wireframe shown in Road Mode and with the dismantle tool): new placements snap to its ends, and dismantling it removes the whole placement.
+- Each placement leaves a Blueprint Road (a wireframe shown in Road Mode and with the dismantle tool): new placements snap to its ends and carry on with its grade, and dismantling it removes the whole placement. The start and end also snap to the middle of road ends and intersection ends; H nudges the start, and after the first click the end.
 - You pay exactly what the placement gives back when dismantled.
 
 ### Snapping for game buildings
@@ -142,6 +155,23 @@ Roads, intersections and road fences unlock in the **Road Maker** milestone in T
 - Translations: Chinese (Simplified) by muaxl. Every text can be translated; see GitHub issue #9.
 - Multiplayer support is included but has not been tested yet — please report issues.
 - Source code: https://github.com/jollyeye/Satisfactory-Road-Fence-Tool
+
+## Changelog for version 1.8.0
+**Added**
+- **Curved Beams:** curved versions of the game's Painted Beam, H-Beam, Cross Beam, Metal Beam, Round Concrete Beam, Braided Cable, Braided Cable Cluster and Shelf Beam (issue #15). Two clicks from surface to surface, or **Follow the Curve** along roads, arches, fence walls, intersection curbs and tunnels. Snapping to beam ends, foundation and wall grids, beam connectors and supports, road ends, fence walls and tunnels; the game's beams, supports, connectors, wall attachments, signs and pillars snap to them. Bent with the road in Road Mode blueprints.
+- **Side Slopes build modes** (issue #16): Steep slope (53°, down to 16 m), Straight wall (90°, straight down to the ground), Single arch and Arch bridge (arches on pillars down to the terrain).
+- **Smooth Joint between a road and an intersection** (issue #18): click a road end joined to an intersection mouth and aim to set the setback; the road is cut back and the intersection rebuilt with that mouth moved to it.
+- **Road Mode:** the start and end snap to the middle of road ends and intersection ends; placements carry on with the grade of the Blueprint Road they start or end on (no kink in height); H nudges the start, and the end after the first click.
+- **Fences** snap their start and end to the ends of other fences (within 1 m, anywhere up their height).
+- **Wall attachments, signs, lights, pillars and beams** on the straight walls, arch walls and pillars of side slopes and bridges; vents, fans, signs, single wall outlets and hypertube / pipeline wall supports hang under roads and arches following them.
+
+**Changed**
+- **Join Road:** two roads end to end join up to 1 km long (was one 100 m section); the curve still has to fit.
+- **Side slopes** go through rocks and cliffs to the terrain under them, and the Side Slopes tool is much lighter on long roads.
+
+**Fixed**
+- Road Lines changes (lane lines, side lines) on a dedicated server showed for other players only after rejoining (issues #21, #22).
+- Crash for players on a server when Smooth Joint or the intersection tools removed a road piece (the game's dismantle effect met a mesh without a material, issue #23).
 
 ## Changelog for version 1.7.1
 **Added**
