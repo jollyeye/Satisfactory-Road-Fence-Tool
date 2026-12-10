@@ -3249,8 +3249,16 @@ namespace
 	 * arch's and the bridge's walls and pillars. No snap points: the piece goes where it is aimed, flat on the face and
 	 * upright, following the wall where it curves (the face's own normal there). The road's slab side is left to the game.
 	 */
-	/** Set while placing a fan or vent (they also go under roads, arches and bridges: FindRoadWallFace). */
+	/** Set while placing a piece that also goes under roads, arches and bridges (FindRoadWallFace's ceiling case). */
 	bool GCeilingPiece = false;
+
+	/** Fans, vents, signs, the single wall outlet and the hypertube / pipeline wall supports (1.8.0). */
+	bool IsCeilingCapable(const FString& BuildName)
+	{
+		return BuildName.Contains(TEXT("Vent")) || BuildName.Contains(TEXT("Fan")) || BuildName.Contains(TEXT("Sign"))
+			|| (BuildName.Contains(TEXT("PowerPoleWall")) && !BuildName.Contains(TEXT("Double")))
+			|| BuildName.Contains(TEXT("WallSupport")) || BuildName.Contains(TEXT("SupportWall"));
+	}
 
 	bool FindRoadWallFace(const FHitResult& Hit, FWallFace& Out, bool bCeilings = false)
 	{
@@ -3431,7 +3439,7 @@ namespace
 		}
 		if (Cast<ARMBuildableRoad>(Hit.GetActor()) || Cast<ARMBuildableIntersection>(Hit.GetActor()))
 		{
-			return FindRoadWallFace(Hit, Out, bAttachment && GCeilingPiece);
+			return FindRoadWallFace(Hit, Out, GCeilingPiece);
 		}
 		// The sign gantry: flat on the face you aim at, on the beam or a column, snap points every 2 m.
 		if (ARMBuildableGantry* Gantry = Cast<ARMBuildableGantry>(Hit.GetActor()))
@@ -3533,9 +3541,13 @@ namespace
 				return false;
 			}
 		}
-		// Automatic on fence walls and the gantry; anywhere else the sign places normally (with its leg).
+		// Automatic on fence walls and the gantry; anywhere else the sign places normally (with its leg). Also under roads,
+		// arches and bridges, facing down, its top along the road (1.8.0).
 		FWallFace Face;
-		if (FindWallFace(Hit, Face))
+		GCeilingPiece = true;
+		const bool bOnFace = FindWallFace(Hit, Face);
+		GCeilingPiece = false;
+		if (bOnFace)
 		{
 			FinishSignPlacement(Scope, Hologram, Face.Location, Face.Normal, Face.Fwd, Face.Slope, Face.bOriented ? &Face.Up : nullptr);
 			return true;
@@ -3721,7 +3733,7 @@ namespace
 	{
 		FWallFace Face;
 		const FString BuildName = Hologram->GetBuildClass() ? Hologram->GetBuildClass()->GetName() : FString();
-		GCeilingPiece = BuildName.Contains(TEXT("Vent")) || BuildName.Contains(TEXT("Fan"));
+		GCeilingPiece = IsCeilingCapable(BuildName);
 		const bool bFound = Hologram->GetWorld() && FindWallFace(Hit, Face, true);
 		GCeilingPiece = false;
 		if (!bFound)
@@ -4059,8 +4071,11 @@ namespace
 		FRotator Rotation;
 		if (Name.Contains(TEXT("PowerPoleWall")))
 		{
-			// A wall piece's front is its X axis: pointing down, its top along the road.
-			Rotation = FRotationMatrix::MakeFromXZ(FVector::DownVector, Fwd).Rotator();
+			// A wall piece's front is its X axis: out of the underside (down; under an arch square to it, following its
+			// curve, 1.8.0), its top along the road.
+			const FVector Out = Hit.ImpactNormal.GetSafeNormal();
+			const FVector Top = (Fwd - Out * FVector::DotProduct(Fwd, Out)).GetSafeNormal();
+			Rotation = FRotationMatrix::MakeFromXZ(Out, Top.IsNearlyZero() ? Fwd : Top).Rotator();
 		}
 		else
 		{

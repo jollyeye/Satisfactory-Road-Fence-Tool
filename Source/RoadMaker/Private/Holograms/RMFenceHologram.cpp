@@ -184,7 +184,7 @@ bool ARMFenceHologram::SnapToFenceEnd(const FHitResult& hitResult)
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(RMFenceEndSnap), false, this);
 	World->OverlapMultiByObjectType(Overlaps, hitResult.Location, FQuat::Identity, FCollisionObjectQueryParams(FCollisionObjectQueryParams::AllObjects),
 		FCollisionShape::MakeSphere(300.f), Params);
-	constexpr float Reach = 100.f; // within 1 m of the end's base point
+	constexpr float Reach = 100.f; // within 1 m of the end, anywhere up its height
 	float Best = Reach;
 	FVector BestPoint = FVector::ZeroVector, BestOut = FVector::ForwardVector;
 	TSet<AActor*> Seen;
@@ -196,27 +196,26 @@ bool ARMFenceHologram::SnapToFenceEnd(const FHitResult& hitResult)
 			continue;
 		}
 		Seen.Add(Other);
-		TArray<FRMSplinePoint> Points;
-		Other->GetWorldSplinePoints(Points);
-		if (Points.Num() < 2)
+		// Its course at the base: the end points and their directions from the fence's own frames (its curve there).
+		TArray<FRMFrame> Frames;
+		Other->GetWorldFrames(Frames, 25.f);
+		if (Frames.Num() < 2)
 		{
 			continue;
 		}
+		const float Height = FMath::Max(Other->GetHeight(), 10.f);
 		for (int32 Which = 0; Which < 2; ++Which)
 		{
-			const FRMSplinePoint& Pt = Which == 0 ? Points[0] : Points.Last();
-			// Out of the fence at this end, with its slope.
-			FVector Out = Pt.Tangent.GetSafeNormal() * (Which == 0 ? -1.f : 1.f);
-			if (Out.IsNearlyZero())
-			{
-				Out = ((Which == 0 ? Points[0].Location - Points[1].Location : Points.Last().Location - Points[Points.Num() - 2].Location)).GetSafeNormal();
-			}
-			const float D = FVector::Dist(hitResult.Location, Pt.Location);
+			const FRMFrame& F = Which == 0 ? Frames[0] : Frames.Last();
+			const FVector Out = Which == 0 ? -F.Fwd : F.Fwd; // out of the fence at this end, with its slope
+			// The nearest point of the end's upright edge, from its base to its top.
+			const float Up = FMath::Clamp(hitResult.Location.Z - F.Pos.Z, 0.f, Height);
+			const float D = FVector::Dist(hitResult.Location, F.Pos + FVector::UpVector * Up);
 			if (D < Best)
 			{
 				Best = D;
-				BestPoint = Pt.Location;
-				BestOut = Out;
+				BestPoint = F.Pos;
+				BestOut = Out.GetSafeNormal();
 			}
 		}
 	}
@@ -226,23 +225,13 @@ bool ARMFenceHologram::SnapToFenceEnd(const FHitResult& hitResult)
 	}
 	if (mStep == 0)
 	{
-		// Carrying on out of the other fence (or back along it, whichever is nearer the view; the wheel turns it).
+		// Carrying straight on out of the other fence, with its slope (or back along it, whichever is nearer the view).
 		FVector View = hitResult.TraceEnd - hitResult.TraceStart;
 		View.Z = 0.f;
-		const FVector Flat = FVector(BestOut.X, BestOut.Y, 0.f).GetSafeNormal();
-		const bool bOn = FVector::DotProduct(View, Flat) >= 0.f;
+		const bool bOn = FVector::DotProduct(View, FVector(BestOut.X, BestOut.Y, 0.f)) >= 0.f;
 		mStart = BestPoint;
-		const float Yaw = GetStepScrollYaw();
-		if (FMath::IsNearlyZero(Yaw) && bOn)
-		{
-			mStartDir = BestOut; // straight on, with the other fence's slope
-			mStartSnapped = true;
-		}
-		else
-		{
-			mStartDir = (bOn ? Flat : -Flat).RotateAngleAxis(Yaw, FVector::UpVector);
-			mStartSnapped = false;
-		}
+		mStartDir = bOn ? BestOut : -BestOut;
+		mStartSnapped = true;
 		UpdateCurve();
 		return true;
 	}

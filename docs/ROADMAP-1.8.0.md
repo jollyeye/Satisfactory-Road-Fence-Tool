@@ -274,6 +274,10 @@ A fence's start or end within 1 m of another fence's end (any kind) goes on that
 (`ARMFenceHologram::SnapToFenceEnd`, fences found by an overlap of 3 m round the aim): the start carries straight on out
 of it with its slope (or back along it, whichever is nearer the view; the wheel turns it, then level), the end arrives
 into it along its direction. Not while the snap key is held (its own modes: replace, stack, road edges).
+- 2026-12-10 test: the start's direction was about 20 degrees off, and the snap only worked near the base. Now the
+  end and its direction come from the other fence's frames (its curve there, not its spline point's tangent), the
+  start carries straight on (the wheel no longer turns it while snapped), and the aim snaps within 1 m of the end's
+  whole upright edge, base to top.
 
 ## Wall attachments on straight slopes and bridges (asked 2026-12-08, built 2026-12-10, to test)
 Asked: no snap points, just following the curvature. The near-vertical faces under a road or an intersection (more
@@ -284,6 +288,9 @@ beams use it like the fence walls. The road's slab side, tops, undersides and sl
 - 2026-12-10: tested OK; large vents (and fans) didn't line up under a bridge arch like the pillars: they now also go on
   the underside of roads, arches and bridges, flat where aimed, their top along the road (`FindRoadWallFace` ceiling
   case, only for fans and vents).
+- 2026-12-10: the same under roads, arches and bridges for signs (facing down, top along the road), the single wall
+  outlet (now square to the underside there instead of straight down, so it follows an arch), and the hypertube and
+  pipeline wall supports (`IsCeilingCapable`).
 
 ## Curved beams in Blueprint Road Mode (asked 2026-12-09, built 2026-12-10, tested OK)
 Seen: a curved beam in a Road Mode blueprint was repeated per tile as a rigid block (it isn't one of the pieces Road
