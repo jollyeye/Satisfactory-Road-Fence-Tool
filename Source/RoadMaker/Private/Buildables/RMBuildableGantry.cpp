@@ -68,6 +68,10 @@ namespace
 
 void ARMBuildableGantry::RebuildMesh()
 {
+	if (mDismantling)
+	{
+		return; // the dismantle effect holds the meshes as they are (issue #27)
+	}
 	// Collision only: invisible boxes around the parts.
 	mMesh->ClearAllMeshSections();
 	ClearFarMesh();

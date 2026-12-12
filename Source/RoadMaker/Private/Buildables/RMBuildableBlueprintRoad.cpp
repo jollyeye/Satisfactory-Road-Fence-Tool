@@ -180,6 +180,10 @@ TArray<FLinearColor> ARMBuildableBlueprintRoad::WireColors(const FRMMesh& Wire)
 
 void ARMBuildableBlueprintRoad::RebuildMesh()
 {
+	if (mDismantling)
+	{
+		return; // the dismantle effect holds the meshes as they are (issue #27)
+	}
 	mMesh->ClearAllMeshSections();
 	ClearFarMesh();
 	TArray<FRMFrame> Frames;

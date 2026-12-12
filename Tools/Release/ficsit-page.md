@@ -156,6 +156,9 @@ Roads, intersections and road fences unlock in the **Road Maker** milestone in T
 - Multiplayer support is included but has not been tested yet — please report issues.
 - Source code: https://github.com/jollyeye/Satisfactory-Road-Fence-Tool
 
+## Changelog for version 1.8.1
+- Fixed: clients in multiplayer could still crash when Smooth Joint or the intersection tools cut a road (issue #27).
+
 ## Changelog for version 1.8.0
 **Added**
 - **Curved Beams:** curved versions of the game's Painted Beam, H-Beam, Cross Beam, Metal Beam, Round Concrete Beam, Braided Cable, Braided Cable Cluster and Shelf Beam (issue #15). Two clicks from surface to surface, or **Follow the Curve** along roads, arches, fence walls, intersection curbs and tunnels. Snapping to beam ends, foundation and wall grids, beam connectors and supports, road ends, fence walls and tunnels; the game's beams, supports, connectors, wall attachments, signs and pillars snap to them. Bent with the road in Road Mode blueprints.

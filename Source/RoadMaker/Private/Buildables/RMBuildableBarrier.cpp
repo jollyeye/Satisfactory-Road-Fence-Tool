@@ -156,6 +156,10 @@ FLinearColor ARMBuildableBarrier::ModeColor(ERMBarrierMode Mode)
 
 void ARMBuildableBarrier::RebuildMesh()
 {
+	if (mDismantling)
+	{
+		return; // the dismantle effect holds the meshes as they are (issue #27)
+	}
 	mMesh->ClearAllMeshSections();
 	ClearFarMesh();
 	FRMMesh Steel, Body, Light;

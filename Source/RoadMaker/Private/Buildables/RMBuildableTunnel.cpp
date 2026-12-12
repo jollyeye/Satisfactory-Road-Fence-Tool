@@ -209,6 +209,10 @@ int32 ARMBuildableTunnel::CostUnits(const TArray<FVector>& Left, const TArray<FV
 
 void ARMBuildableTunnel::RebuildMesh()
 {
+	if (mDismantling)
+	{
+		return; // the dismantle effect holds the meshes as they are (issue #27)
+	}
 	mMesh->ClearAllMeshSections();
 	ClearFarMesh();
 	FRMMesh Shell;

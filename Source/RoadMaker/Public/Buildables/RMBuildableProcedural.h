@@ -151,6 +151,11 @@ protected:
 	bool mRevealing = false;
 	/** Dismantled: its mesh components stay as they are (the dismantle effect holds them). */
 	bool mDismantling = false;
+	/**
+	 * Ends the build animation and stops every later change to the meshes (sets mDismantling). Called by Dismantle
+	 * (server) and when the dismantle effect is about to start (every machine: clients only see the effect).
+	 */
+	void FreezeForDismantle();
 	TArray<FProcMeshSection> mRevealSections;
 	/** Where each revealed section comes from (chunk's detailed mesh, section). */
 	TArray<TPair<UProceduralMeshComponent*, int32>> mRevealSources;

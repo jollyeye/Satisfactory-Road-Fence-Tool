@@ -324,6 +324,10 @@ void ARMBuildableSignWall::OnSignDesignChanged()
 
 void ARMBuildableSignWall::RebuildMesh()
 {
+	if (mDismantling)
+	{
+		return; // the dismantle effect holds the meshes as they are (issue #27)
+	}
 	Super::RebuildMesh();
 	// The sign face on the road side, at every distance level (like a billboard, seen from across the map).
 	UMaterialInterface* Front = GetFrontMaterial();

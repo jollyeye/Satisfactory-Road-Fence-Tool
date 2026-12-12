@@ -50,6 +50,10 @@ void ARMBuildableIntersection::OnRep_Ends()
 
 void ARMBuildableIntersection::RebuildMesh()
 {
+	if (mDismantling)
+	{
+		return; // the dismantle effect holds the meshes as they are (issue #27)
+	}
 	RMPerf::FScope Perf(TEXT("intersection mesh rebuild"), GetName());
 	mMesh->ClearAllMeshSections();
 	ClearFarMesh();

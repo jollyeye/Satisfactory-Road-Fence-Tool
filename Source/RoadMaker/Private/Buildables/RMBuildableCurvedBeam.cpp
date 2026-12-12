@@ -1375,6 +1375,10 @@ void ARMBuildableCurvedBeam::BuildMesh(const FRMGameBeamMesh& Beam, const TArray
 
 void ARMBuildableCurvedBeam::RebuildMesh()
 {
+	if (mDismantling)
+	{
+		return; // the dismantle effect holds the meshes as they are (issue #27)
+	}
 	const FRMGameBeamMesh& Beam = GetGameBeamMesh(GetClass());
 	TArray<FRMFrame> Frames;
 	GetFrames(Frames);

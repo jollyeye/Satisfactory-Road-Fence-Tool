@@ -194,6 +194,10 @@ void ARMBuildableMarking::DrapeOnRoadMesh()
 
 void ARMBuildableMarking::RebuildMesh()
 {
+	if (mDismantling)
+	{
+		return; // the dismantle effect holds the meshes as they are (issue #27)
+	}
 	mMesh->ClearAllMeshSections();
 	ClearFarMesh();
 	FRMMarkingDrape Drape;

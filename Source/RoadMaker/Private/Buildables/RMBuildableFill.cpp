@@ -33,6 +33,10 @@ void ARMBuildableFill::SetOutline(const TArray<FVector>& LocalOutline, float Hei
 
 void ARMBuildableFill::RebuildMesh()
 {
+	if (mDismantling)
+	{
+		return; // the dismantle effect holds the meshes as they are (issue #27)
+	}
 	mMesh->ClearAllMeshSections();
 	ClearFarMesh();
 	FRMMesh Top, Body;

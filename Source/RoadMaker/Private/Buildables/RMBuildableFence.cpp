@@ -36,6 +36,10 @@ bool ARMBuildableFence::UsesSimplifiedFrames(ERMFenceType Type)
 
 void ARMBuildableFence::RebuildMesh()
 {
+	if (mDismantling)
+	{
+		return; // the dismantle effect holds the meshes as they are (issue #27)
+	}
 	// Long fences are drawn in sections (each switches detail on its own); every detail level gets a
 	// ring exactly on each section boundary, so the sections meet without a gap.
 	UpdateChunkLayout();

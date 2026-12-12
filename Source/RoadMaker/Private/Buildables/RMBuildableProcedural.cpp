@@ -329,10 +329,11 @@ bool ARMBuildableProcedural::BuildQueuedMeshes()
 	return true;
 }
 
-void ARMBuildableProcedural::Dismantle_Implementation()
+void ARMBuildableProcedural::FreezeForDismantle()
 {
 	// The build animation ends now: its reveal mesh would be destroyed at its end, while the dismantle effect
-	// still holds it; the rise animation scales the actor under the effect.
+	// still holds it; the rise animation scales the actor under the effect. A mesh still waiting in the queue is
+	// not built any more, and nothing rebuilds the meshes from now on (the effect holds them and their materials).
 	if (mRevealing)
 	{
 		EndReveal();
@@ -345,7 +346,13 @@ void ARMBuildableProcedural::Dismantle_Implementation()
 			SetActorScale3D(FVector::OneVector);
 		}
 	}
+	mMeshQueued = false;
 	mDismantling = true;
+}
+
+void ARMBuildableProcedural::Dismantle_Implementation()
+{
+	FreezeForDismantle();
 	if (HasAuthority() && DismantlesRiders())
 	{
 		// The vehicle paths on it go after it, one per frame (handing them all to the game in the frame of a mass
@@ -358,6 +365,10 @@ void ARMBuildableProcedural::Dismantle_Implementation()
 
 void ARMBuildableProcedural::StartRiseAnimation()
 {
+	if (mDismantling)
+	{
+		return;
+	}
 	if (UsesReveal())
 	{
 		StartReveal();
@@ -1014,6 +1025,11 @@ TSoftClassPtr<UFGMaterialEffect_Build> ARMBuildableProcedural::GetBuildEffectTem
 
 TSoftClassPtr<UFGMaterialEffect_Build> ARMBuildableProcedural::GetDismantleEffectTemplate_Implementation() const
 {
+	// Issue #27: on a client the dismantle only arrives as this effect (Dismantle_Implementation runs on the server).
+	// A piece cut off and dismantled at once (Smooth Joint, the intersection tools) was still in its build animation
+	// there: the reveal mesh was destroyed at its end, or the queued / replicated mesh rebuilt, while the effect held
+	// those meshes, and it crashed on them. Freeze the piece here too, before the effect takes its meshes.
+	const_cast<ARMBuildableProcedural*>(this)->FreezeForDismantle();
 	FillEmptyMaterialSlots();
 	return Super::GetDismantleEffectTemplate_Implementation();
 }

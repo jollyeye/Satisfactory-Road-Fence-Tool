@@ -59,6 +59,10 @@ ARMBuildableRoad::ARMBuildableRoad(const FObjectInitializer& ObjectInitializer)
 
 void ARMBuildableRoad::RebuildMesh()
 {
+	if (mDismantling)
+	{
+		return; // the dismantle effect holds the meshes as they are (issue #27)
+	}
 	RMPerf::FScope Perf(TEXT("road mesh rebuild"), GetName());
 	// Long roads are drawn in sections (each switches detail on its own); every detail level gets a
 	// ring exactly on each section boundary, so the sections meet without a gap.
