@@ -617,15 +617,15 @@ if VehiclePathSubCat:
     finish(subcat_bp)
     subcat = subcat_bp.generated_class()
 
-# Fence walls: build menu Walls tab, own section "Fence Walls"; unlocked by the game's Tier 1
+# Fence walls: own section "Fence Walls" in the Road Maker tab; unlocked by the game's Tier 1
 # Base Building milestone (added at runtime by the world module), not by the Road Maker milestone.
 FENCE_WALLS = {"FenceWall_Concrete", "FenceWall_Ficsit", "FenceWall_Steel", "FenceWall_ConcreteLow", "FenceWall_FicsitLow", "FenceWall_SteelLow"}
 # The looks the customizer's Material tab switches between (concrete, FICSIT, steel), per wall height.
 TALL_LOOKS = ("FenceWall_Concrete", "FenceWall_Ficsit", "FenceWall_Steel")
 LOW_LOOKS = ("FenceWall_ConcreteLow", "FenceWall_FicsitLow", "FenceWall_SteelLow")
-# Everything in the Walls tab, Fence Walls section (the steel mesh wall too).
+# Everything in the Fence Walls section (the steel mesh wall too).
 WALLS_MENU = FENCE_WALLS | {"Fence_GridTall", "FenceWall_Sign", "FenceWall_SignLow"}
-# Curved beams: in the game's beam section of the build menu, unlocked with the Road Maker milestone.
+# Curved beams: own section "Curved Beams" in the Road Maker tab, unlocked with the Road Maker milestone.
 BEAMS_MENU = {"CurvedBeam_Painted", "CurvedBeam_Steel", "CurvedBeam_Cross", "CurvedBeam_Metal",
               "CurvedBeam_Concrete", "CurvedBeam_Cable", "CurvedBeam_CableCluster", "CurvedBeam_Shelf"}
 
@@ -657,7 +657,7 @@ wall_subcat = None
 if WallsSubCat:
     wsc = make_bp("Buildables", "SC_FenceWalls", WallsSubCat)
     setp(cdo(wsc), text("Fence Walls", "Menu.FenceWalls"), "m_display_name", "mDisplayName")
-    setp(cdo(wsc), 90.0, "m_menu_priority", "mMenuPriority")
+    setp(cdo(wsc), 0.7, "m_menu_priority", "mMenuPriority")
     finish(wsc)
     wall_subcat = wsc.generated_class()
 else:
@@ -670,6 +670,7 @@ road_tools_cat = None
 edit_road_subcat = None
 edit_fence_subcat = None
 lane_marking_subcat = None
+beam_subcat = None
 if VehicleCat:
     rtc = make_bp("Buildables", "BC_RoadTools", VehicleCat)
     rc_cdo = cdo(rtc)
@@ -689,6 +690,11 @@ if VehiclePathSubCat:
     setp(cdo(efc), 2.0, "m_menu_priority", "mMenuPriority")
     finish(efc)
     edit_fence_subcat = efc.generated_class()
+    cbc = make_bp("Buildables", "SC_CurvedBeams", VehiclePathSubCat)
+    setp(cdo(cbc), text("Curved Beams", "Menu.CurvedBeams"), "m_display_name", "mDisplayName")
+    setp(cdo(cbc), 0.8, "m_menu_priority", "mMenuPriority")
+    finish(cbc)
+    beam_subcat = cbc.generated_class()
     lane_marking_subcat = None
 # Road Tools entries and their section.
 MARKING_TOOLS = ("LaneArrow", "LaneNumber", "LaneVehicle", "LaneText")  # painted from the customizer (Road Lines), not in the build menu
@@ -1048,13 +1054,11 @@ for (name, parent, holo, display, desc, props, cost, icons, mats) in TOOLS:
     elif tool_subcat and road_tools_cat:
         setp(dc, road_tools_cat, "m_category", "mCategory", "m_build_menu_category")
         setp(dc, [tool_subcat], "m_sub_categories", "mSubCategories")
-    elif name in BEAMS_MENU and BEAM_GAME[name][1]:
-        # Beside the game's beams (their build menu tab and section).
-        gd = unreal.get_default_object(BEAM_GAME[name][1])
-        setp(dc, getp(gd, "m_category", "mCategory", "m_build_menu_category"), "m_category", "mCategory", "m_build_menu_category")
-        setp(dc, getp(gd, "m_sub_categories", "mSubCategories") or [], "m_sub_categories", "mSubCategories")
-    elif name in WALLS_MENU and WallsCat and wall_subcat:
-        setp(dc, WallsCat, "m_category", "mCategory", "m_build_menu_category")
+    elif name in BEAMS_MENU and road_tools_cat and beam_subcat:
+        setp(dc, road_tools_cat, "m_category", "mCategory", "m_build_menu_category")
+        setp(dc, [beam_subcat], "m_sub_categories", "mSubCategories")
+    elif name in WALLS_MENU and road_tools_cat and wall_subcat:
+        setp(dc, road_tools_cat, "m_category", "mCategory", "m_build_menu_category")
         setp(dc, [wall_subcat], "m_sub_categories", "mSubCategories")
     else:
         if road_tools_cat or VehicleCat:

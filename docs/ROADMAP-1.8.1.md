@@ -4,8 +4,8 @@ Started 2026-12-12, after 1.8.0 (released 2026-12-10). Fixes.
 
 ## Change: one build menu tab (issue #34, built 2026-12-16, to build and test)
 The pieces that were in the Vehicles tab ("Roads" section, at its bottom) are now in our own tab, renamed from "Road
-Tools" to "Road Maker": Roads first, then Edit road, Edit fence. Fence walls, sign walls and curved beams stay beside
-the game's walls and beams. To test: section order, every piece present, hotbar slots from before still work.
+Tools" to "Road Maker": Roads first, then Edit road, Edit fence. Fence walls, sign walls and curved beams moved in too
+(own sections "Fence Walls" and "Curved Beams"), so everything Road Maker is in the one tab. To test: section order, every piece present, hotbar slots from before still work.
 
 ## Fix: roads missing after joining a server (issue #32, built 2026-12-16, to build and test)
 After logging back in, roads showed on the map and in the distance only once the player had been near, and rose with
