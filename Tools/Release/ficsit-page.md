@@ -157,7 +157,13 @@ Roads, intersections and road fences unlock in the **Road Maker** milestone in T
 - Source code: https://github.com/jollyeye/Satisfactory-Road-Fence-Tool
 
 ## Changelog for version 1.8.1
-- Fixed: clients in multiplayer could still crash when Smooth Joint or the intersection tools cut a road (issue #27).
+
+**Changed**
+- **One Road Maker build tab:** The former Road Tools tab is now **Road Maker**. It contains **Roads**, **Fence Walls**, **Curved Beams**, **Edit road** and **Edit fence**. Fence walls, sign walls and curved beams moved there from the game's Walls and Beams tabs, so everything Road Maker adds is in one place (issue #34).
+
+**Fixed**
+- Clients in multiplayer could still crash when Smooth Joint or the intersection tools cut a road. Cutting a road and immediately dismantling the cut-off piece could let the game's dismantle effect run while that piece was still animating or rebuilding its mesh. Road Maker now freezes the piece before the dismantle effect takes its meshes, and stops any further mesh rebuilds until dismantling is finished (issue #27).
+- After rejoining a server, existing roads could be missing on the map and in the distance until approached, then play the build/rise animation as they appeared. Road Maker pieces are now sent to every client, and the server sends when each piece was built, so clients animate only pieces built within the last 10 seconds (issue #32).
 
 ## Changelog for version 1.8.0
 **Added**
