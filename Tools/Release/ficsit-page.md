@@ -162,6 +162,7 @@ Roads, intersections and road fences unlock in the **Road Maker** milestone in T
 - **One Road Maker build tab:** The former Road Tools tab is now **Road Maker**. It contains **Roads**, **Fence Walls**, **Curved Beams**, **Edit road** and **Edit fence**. Fence walls, sign walls and curved beams moved there from the game's Walls and Beams tabs, so everything Road Maker adds is in one place (issue #34).
 
 **Fixed**
+- New **Road (1 wide)** pieces could be built with two dashed lanes even though their build-menu icon shows a single lane with no middle line. New 1-wide roads now start with one lane and no middle divider, matching the **1 lane (no lines)** lane preset. Existing roads and line styles copied from another road keep their markings (issue #29).
 - Clients in multiplayer could still crash when Smooth Joint or the intersection tools cut a road. Cutting a road and immediately dismantling the cut-off piece could let the game's dismantle effect run while that piece was still animating or rebuilding its mesh. Road Maker now freezes the piece before the dismantle effect takes its meshes, and stops any further mesh rebuilds until dismantling is finished (issue #27).
 - After rejoining a server, existing roads could be missing on the map and in the distance until approached, then play the build/rise animation as they appeared. Road Maker pieces are now sent to every client, and the server sends when each piece was built, so clients animate only pieces built within the last 10 seconds (issue #32).
 

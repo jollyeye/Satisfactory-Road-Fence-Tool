@@ -421,14 +421,10 @@ void ARMRoadHologram::BeginPlay()
 		mDefaultBuildMode = mBuildModeRoadDefault;
 	}
 	Super::BeginPlay();
-	// A new piece starts with its kind's look (walking paths: Concrete Blocks) and the lines it can have.
+	// A new piece starts with its kind's look (walking paths: Concrete Blocks) and default lines
+	// (1-wide roads: one lane, no middle divider).
 	mLook = GetRoadDefaults()->GetDefaultLook();
-	if (GetRoadDefaults()->IsWalkingPath())
-	{
-		mMarkings = FRMMarkings();
-		mMarkings.Lanes = 1; // no lines by default (Road Lines adds a middle line, side lines on 4 m)
-		mMarkings.bEdgeLines = false;
-	}
+	mMarkings = GetRoadDefaults()->GetDefaultMarkings();
 	// Middle click on a piece of this kind: its look and lines too (the game copies only the paint).
 	{
 		uint8 SampledLook = 0;

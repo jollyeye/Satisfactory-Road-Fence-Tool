@@ -2,6 +2,17 @@
 
 Started 2026-12-12, after 1.8.0 (released 2026-12-10). Fixes.
 
+## Fix: new 1-wide roads default to one lane (issue #29, built 2026-12-16, to test in game)
+New Road (1 wide) pieces were built with a dashed middle line (two lanes), although the build-menu icon shows one
+lane with no middle line. `ARMBuildableRoad::GetDefaultMarkings()` now gives new normal roads one lane when they are
+1 wide and the usual two lanes when wider; walking paths keep one lane and no side lines. `ARMRoadHologram::BeginPlay`
+uses this for a new piece's initial markings instead of the generic `FRMMarkings` default. Only new pieces use the
+default: saved roads keep their saved markings, and middle-click sampling or continuing from an existing road still
+copies that road's lines. Side lines remain on for new 1-wide roads. To test: build each of Road (1 wide), (2 wide),
+(3 wide) and (4 wide), on its own and beside or continuing an existing road; the 1-wide road has side lines and no
+dashed middle line; wider roads are unchanged; an existing road painted with other lane options keeps them; middle
+click a differently painted road, build, and that style is copied; walking paths are unchanged.
+
 ## Change: one build menu tab (issue #34, built 2026-12-16, to build and test)
 The pieces that were in the Vehicles tab ("Roads" section, at its bottom) are now in our own tab, renamed from "Road
 Tools" to "Road Maker": Roads first, then Edit road, Edit fence. Fence walls, sign walls and curved beams moved in too

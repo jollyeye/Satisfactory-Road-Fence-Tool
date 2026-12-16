@@ -40,6 +40,13 @@ public:
 	/** The markings this piece can have: a walking path at most one middle line (2 lanes), side lines only when 4 m wide. */
 	FRMMarkings LimitMarkings(const FRMMarkings& In) const;
 
+	/**
+	 * The lines a new piece of this kind starts with: 1-wide roads get one lane and no middle divider,
+	 * matching their build-menu icon. Wider roads start with the usual two lanes. Walking paths keep
+	 * their one lane and no side lines. Saved roads and styles sampled with middle click keep their own.
+	 */
+	FRMMarkings GetDefaultMarkings() const;
+
 	/** The look a new piece of this kind starts with (0 asphalt, 1 concrete blocks, 2 cyberpunk). */
 	uint8 GetDefaultLook() const { return mDefaultLook; }
 

@@ -171,6 +171,23 @@ FRMMarkings ARMBuildableRoad::LimitMarkings(const FRMMarkings& In) const
 	return Out;
 }
 
+FRMMarkings ARMBuildableRoad::GetDefaultMarkings() const
+{
+	FRMMarkings Markings;
+	if (IsWalkingPath())
+	{
+		Markings.Lanes = 1;
+		Markings.bEdgeLines = false;
+	}
+	else if (GetWidthInFoundations() == 1)
+	{
+		// A single foundation is too narrow for two lanes: no middle divider, like the build-menu icon.
+		// Side lines stay on as for the wider roads.
+		Markings.Lanes = 1;
+	}
+	return LimitMarkings(Markings);
+}
+
 void ARMBuildableRoad::SetMarkings(const FRMMarkings& InMarkings)
 {
 	const FRMMarkings Clean = LimitMarkings(InMarkings);
