@@ -2,6 +2,17 @@
 
 Started 2026-12-12, after 1.8.0 (released 2026-12-10). Fixes.
 
+## Fix: roads missing after joining a server (issue #32, built 2026-12-16, to build and test)
+After logging back in, roads showed on the map and in the distance only once the player had been near, and rose with
+the build animation as they appeared. Likely cause: the game sends buildings to a client by distance, and a client took
+any piece arriving more than 20 s after the world started as just built.
+- Every `ARMBuildableProcedural` class is registered as relevant to all connections
+  (`UFGReplicationGraph::RegisterCustomClassRepPolicy`, in `StartupModule`).
+- The server sends when a piece was built (`mBuiltServerTime`); clients animate only pieces built in the last 10 s.
+- To test (dedicated server, a long road network): rejoin and open the map at once; look far down a road; no rising
+  animation on old roads; a newly built road still animates for both players; join time and hitching; no disconnect
+  ("reliable buffer overflow") with a big save.
+
 ## Fix: client crash with Smooth Joint and the intersection tools (issue #27, built 2026-12-12, to test)
 andrewfenn (2026-12-11, 1.8.0 on a dedicated server and the client): the client still crashes "sometimes" with Smooth
 Joint, also with intersections: the same `UFGMaterialEffectComponent::InitializeMaterials` null read as #23, so the

@@ -20,6 +20,7 @@
 #include "FGDismantleInterface.h"
 #include "HAL/PlatformTime.h"
 #include "Engine/World.h"
+#include "GameFramework/GameStateBase.h"
 #include "RMPerf.h"
 #include "Containers/Ticker.h"
 #include "HAL/IConsoleManager.h"
@@ -221,11 +222,24 @@ void ARMBuildableProcedural::BeginPlay()
 	const bool bJustBuilt = !mLoadedFromSave && World && World->GetTimeSeconds() > 20.0;
 	Super::BeginPlay();
 	UpdateLODDistances();
+	// The build animation and sound. A client can't tell a new piece from one it only now receives (joining, or
+	// a piece sent late), so the server says when it was built (issue #32: old roads rose again after joining).
+	const AGameStateBase* State = World ? World->GetGameState() : nullptr;
+	bool bAnimate = bJustBuilt;
+	if (!HasAuthority())
+	{
+		bAnimate = State && mBuiltServerTime >= 0.f
+			&& FMath::Abs(State->GetServerWorldTimeSeconds() - mBuiltServerTime) < 10.0;
+	}
+	else if (bJustBuilt && State)
+	{
+		mBuiltServerTime = static_cast<float>(State->GetServerWorldTimeSeconds());
+	}
 	// Collision is worked out in the background (no hitch when a long road or fence is built, replaced or
 	// rebuilt; the old collision stays until the new one is ready), except for pieces arriving with the
 	// world: someone may be standing on them as the save loads.
 	mMesh->bUseAsyncCooking = bJustBuilt;
-	if (bJustBuilt && GDeferMeshes > 0)
+	if (bJustBuilt && HasAuthority() && GDeferMeshes > 0)
 	{
 		// Built a moment later by the mesh queue (see FRMDeferMeshes), the rise animation with it.
 		mMeshQueued = true;
@@ -268,7 +282,7 @@ void ARMBuildableProcedural::BeginPlay()
 			}), Delay, false);
 		}
 	}
-	if (bJustBuilt && ShowsBuildAnimation() && !mMeshQueued)
+	if (bAnimate && ShowsBuildAnimation() && !mMeshQueued)
 	{
 		StartRiseAnimation();
 		// The game's build sound is played by its build effect, which Road Maker pieces skip (see the
@@ -742,6 +756,7 @@ void ARMBuildableProcedural::GetLifetimeReplicatedProps(TArray<FLifetimeProperty
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(ARMBuildableProcedural, mCostMultiplier);
 	DOREPLIFETIME(ARMBuildableProcedural, mLook);
+	DOREPLIFETIME_CONDITION(ARMBuildableProcedural, mBuiltServerTime, COND_InitialOnly);
 }
 
 void ARMBuildableProcedural::PostLoadGame_Implementation(int32 saveVersion, int32 gameVersion)

@@ -1,4 +1,6 @@
 #include "RoadMakerModule.h"
+#include "Buildables/RMBuildableProcedural.h"
+#include "Replication/FGReplicationGraph.h"
 #include "Signs/RMIconLibraryTools.h"
 #include "RMSound.h"
 #include "LanePaint/RMLanePaint.h"
@@ -77,6 +79,11 @@ namespace RMMapLayer { void InstallHooks(); }
 void FRoadMakerModule::StartupModule()
 {
 #if !WITH_EDITOR
+	// Every client gets every Road Maker piece, however far away (issue #32: after joining, roads were missing
+	// from the map and the distance until the player came near). Must be set before a world's replication graph
+	// is made; subclasses inherit it.
+	UFGReplicationGraph::RegisterCustomClassRepPolicy(ARMBuildableProcedural::StaticClass(), EClassRepPolicy::CRP_RelevantAllConnections);
+
 	// Buildings ignore anything not in their valid-hit list, and our roads are not in anyone's list.
 	FRMHologramAccess::InstallValidHitHook();
 

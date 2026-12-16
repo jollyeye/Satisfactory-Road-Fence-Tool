@@ -18,6 +18,7 @@ public class RoadMaker : ModuleRules
 			"InputCore",
 			"PhysicsCore",
 			"NetCore",
+			"ReplicationGraph", // the game's replication graph (roads sent to every client)
 			"ProceduralMeshComponent",
 			"UMG",
 			"Slate",

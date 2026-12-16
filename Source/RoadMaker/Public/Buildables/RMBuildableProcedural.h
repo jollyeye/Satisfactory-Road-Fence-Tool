@@ -180,6 +180,9 @@ protected:
 	virtual float GetBuildAnimDuration() const { return RiseDuration; }
 	void StepRiseAnimation();
 	bool mLoadedFromSave = false;
+	/** Server's world time when the piece was built (-1: from the save). Clients animate only recent ones. */
+	UPROPERTY(Replicated)
+	float mBuiltServerTime = -1.f;
 	FTimerHandle mRiseTimer;
 	double mRiseStart = 0.0;
 	static constexpr float RiseDuration = 0.6f;

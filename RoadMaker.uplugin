@@ -46,6 +46,11 @@
 			"BasePlugin": true
 		},
 		{
+			"Name": "ReplicationGraph",
+			"Enabled": true,
+			"BasePlugin": true
+		},
+		{
 			"Name": "AbstractInstance",
 			"Enabled": true,
 			"BasePlugin": true
