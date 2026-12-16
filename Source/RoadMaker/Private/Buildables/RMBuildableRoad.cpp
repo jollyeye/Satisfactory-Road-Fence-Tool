@@ -179,11 +179,11 @@ FRMMarkings ARMBuildableRoad::GetDefaultMarkings() const
 		Markings.Lanes = 1;
 		Markings.bEdgeLines = false;
 	}
-	else if (GetWidthInFoundations() == 1)
+	else
 	{
-		// A single foundation is too narrow for two lanes: no middle divider, like the build-menu icon.
-		// Side lines stay on as for the wider roads.
-		Markings.Lanes = 1;
+		// One lane per foundation, like the build-menu icons: 1-wide has no middle divider, 3-wide has two.
+		// Side lines stay on as before.
+		Markings.Lanes = static_cast<uint8>(FMath::Clamp(GetWidthInFoundations(), 1, 4));
 	}
 	return LimitMarkings(Markings);
 }

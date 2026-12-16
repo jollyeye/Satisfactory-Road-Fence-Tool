@@ -156,6 +156,11 @@ Roads, intersections and road fences unlock in the **Road Maker** milestone in T
 - Multiplayer support is included but has not been tested yet — please report issues.
 - Source code: https://github.com/jollyeye/Satisfactory-Road-Fence-Tool
 
+## Changelog for version 1.8.2
+
+**Changed**
+- **Wider roads start with more lanes:** new **Road (3 wide)** pieces now start with three lanes and new **Road (4 wide)** pieces with four lanes, matching their build-menu icons. New **Road (1 wide)** and **Road (2 wide)** pieces still start with one and two lanes. Existing roads and line styles copied from another road keep their markings. Side lines remain on by default for all roads (follow-up to issue #29).
+
 ## Changelog for version 1.8.1
 
 **Changed**

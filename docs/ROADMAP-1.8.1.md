@@ -2,6 +2,8 @@
 
 Started 2026-12-12, after 1.8.0 (released 2026-12-10). Fixes.
 
+**Released 2026-12-16.** The notes below keep the build and test history from before the release.
+
 ## Fix: new 1-wide roads default to one lane (issue #29, built 2026-12-16, to test in game)
 New Road (1 wide) pieces were built with a dashed middle line (two lanes), although the build-menu icon shows one
 lane with no middle line. `ARMBuildableRoad::GetDefaultMarkings()` now gives new normal roads one lane when they are
