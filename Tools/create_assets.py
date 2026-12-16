@@ -613,7 +613,7 @@ subcat = None
 if VehiclePathSubCat:
     subcat_bp = make_bp("Buildables", "SC_Roads", VehiclePathSubCat)
     setp(cdo(subcat_bp), text("Roads", "Menu.Roads"), "m_display_name", "mDisplayName")
-    setp(cdo(subcat_bp), 50.0, "m_menu_priority", "mMenuPriority")
+    setp(cdo(subcat_bp), 0.5, "m_menu_priority", "mMenuPriority")
     finish(subcat_bp)
     subcat = subcat_bp.generated_class()
 
@@ -663,8 +663,9 @@ if WallsSubCat:
 else:
     log("  ! SC_Walls not found: fence walls go in the Roads section")
 
-# Road Tools: own build menu tab (same look as the game's tabs: a child of the Vehicles category),
-# section "Edit road" with Cut Road.
+# Road Maker: own build menu tab (same look as the game's tabs: a child of the Vehicles category) with the
+# pieces (section "Roads") and the tools ("Edit road", "Edit fence") together (issue #34). The asset and the text
+# key keep their old "RoadTools" names.
 road_tools_cat = None
 edit_road_subcat = None
 edit_fence_subcat = None
@@ -672,7 +673,7 @@ lane_marking_subcat = None
 if VehicleCat:
     rtc = make_bp("Buildables", "BC_RoadTools", VehicleCat)
     rc_cdo = cdo(rtc)
-    setp(rc_cdo, text("Road Tools", "Menu.RoadTools"), "m_display_name", "mDisplayName")
+    setp(rc_cdo, text("Road Maker", "Menu.RoadTools"), "m_display_name", "mDisplayName")
     base_prio = getp(unreal.get_default_object(VehicleCat), "m_menu_priority", "mMenuPriority") or 0.0
     setp(rc_cdo, float(base_prio) + 0.5, "m_menu_priority", "mMenuPriority")
     finish(rtc)
@@ -1056,8 +1057,8 @@ for (name, parent, holo, display, desc, props, cost, icons, mats) in TOOLS:
         setp(dc, WallsCat, "m_category", "mCategory", "m_build_menu_category")
         setp(dc, [wall_subcat], "m_sub_categories", "mSubCategories")
     else:
-        if VehicleCat:
-            setp(dc, VehicleCat, "m_category", "mCategory", "m_build_menu_category")
+        if road_tools_cat or VehicleCat:
+            setp(dc, road_tools_cat or VehicleCat, "m_category", "mCategory", "m_build_menu_category")
         if subcat or VehiclePathSubCat:
             setp(dc, [subcat or VehiclePathSubCat], "m_sub_categories", "mSubCategories")
     own = tool_icon(name)  # stylised isometric icon from Tools/Icons, else a borrowed game icon

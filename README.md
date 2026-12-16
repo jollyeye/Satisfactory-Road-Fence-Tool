@@ -33,7 +33,7 @@ Manager). Current version: **1.6.0**, for Satisfactory 1.2 (build 520140 or newe
 - Road Lines › Markings › **Lane Text**: text in any language painted down a lane (R opens its text box).
 - Material tab › Roads: Asphalt, Concrete Blocks, Cyberpunk, switched in place.
 
-**Road Tools (build menu tab)**
+**Road Maker tab (build menu): the pieces first, then the tools**
 
 ![The Road Tools tab](docs/screenshots/road-tools.png)
 

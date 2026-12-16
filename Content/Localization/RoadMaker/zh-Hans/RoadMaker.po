@@ -950,8 +950,8 @@ msgstr "围栏墙"
 #. Key:	Menu.RoadTools
 #: Content/Text/ST_RoadMaker.uasset
 msgctxt "RoadMakerAssets,Menu.RoadTools"
-msgid "Road Tools"
-msgstr "道路工具"
+msgid "Road Maker"
+msgstr ""
 
 #. Key:	Menu.EditRoad
 #: Content/Text/ST_RoadMaker.uasset
