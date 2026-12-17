@@ -23,3 +23,19 @@ reached clients until they rejoined; without it `IsUseable` is false. Fix: `Ensu
 for issue #21.
 To test on a dedicated server: build both sign walls and, without rejoining, check the prompt, the editor, the design
 on the front for both players, and the same after cutting a sign wall.
+
+## Fix: road materials do not apply to Gap Fill (issue #35, asset-built 2026-12-17, to test in game)
+andrewfenn (2026-12-17, 1.8.1 server): the selected road material previews over a Gap Fill, but clicking does not
+apply it; normal road pieces work. The runtime road-look paint code already traces `ARMBuildableFill` and previews on
+it, and `ARMBuildableFill::RebuildMesh` selects its look material from `mLookTopMaterials` / `mLookBodyMaterials`.
+The generated material descriptors, however, listed only `RMBuildableRoad`, `RMBuildableIntersection` and
+`RMBuildableMarking` in `mValidBuildables`, so the game did not accept a Gap Fill as a valid target when clicking.
+
+Fix: `Tools/create_assets.py` now includes `RMBuildableFill` in the road material descriptors' valid buildables.
+Regenerate the assets (`create_assets.py`) so `MaterialDesc_Road_Asphalt`, `MaterialDesc_Road_Concrete` and
+`MaterialDesc_Road_Cyber` pick up the list, then rebuild/package. **Built 2026-12-17:** `update-and-package.bat`
+finished with ALL DONE; the three regenerated descriptors contain `RMBuildableFill`, and the installed files match
+the newly built Windows package. To test: in the Customizer's Material tab choose
+each of Asphalt, Concrete Blocks and Cyberpunk, aim at a built Gap Fill and left-click; its top and sides should
+switch to the selected road material, and the preview should match. Check road pieces, intersections and lane
+markings still accept their materials, and test on a server/client if possible.

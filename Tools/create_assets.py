@@ -1302,7 +1302,7 @@ if MaterialDescBase and MaterialTab:
         setp(mc, MaterialTab, "m_category", "mCategory")
         setp(mc, [roads_sub.generated_class()], "m_sub_categories", "mSubCategories")
         setp(mc, float(i), "m_menu_priority", "mMenuPriority")
-        setp(mc, [RMBuildableRoad, RMBuildableIntersection, RMBuildableMarking], "m_valid_buildables", "mValidBuildables")
+        setp(mc, [RMBuildableRoad, RMBuildableIntersection, RMBuildableFill, RMBuildableMarking], "m_valid_buildables", "mValidBuildables")
         setp(mc, ident, "id", "ID")
         try:
             tex = unreal.load_asset("%s/Icons/T_Icon_RoadMat_%s.T_Icon_RoadMat_%s" % (ROOT, key, key))
