@@ -171,6 +171,8 @@ void ARMBuildableSignWall::EnsureSign()
 	}
 	UE_LOG(LogRoadMaker, Verbose, TEXT("SignWall: %s made its sign %s"), *GetName(), *Sign->GetName());
 	OnSignDesignChanged();
+	// Issue #30: built walls are net dormant, so clients never got mSign (no design, no E) until they rejoined.
+	ForceNetUpdate();
 }
 
 void ARMBuildableSignWall::PreSerializedToBlueprint()
