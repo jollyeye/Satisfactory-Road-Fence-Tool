@@ -162,6 +162,7 @@ Roads, intersections and road fences unlock in the **Road Maker** milestone in T
 - **Wider roads start with more lanes:** new **Road (3 wide)** pieces now start with three lanes and new **Road (4 wide)** pieces with four lanes, matching their build-menu icons. New **Road (1 wide)** and **Road (2 wide)** pieces still start with one and two lanes. Existing roads and line styles copied from another road keep their markings. Side lines remain on by default for all roads (follow-up to issue #29).
 
 **Fixed**
+- **Sign Walls on dedicated servers:** newly built 4 m and 1 m Sign Walls now send their hidden sign to clients, so the wall's design and its **Press E** prompt reach clients without rejoining the server (issue #30).
 - **Road materials on Gap Fill:** choosing Asphalt, Concrete Blocks or Cyberpunk in the Customizer's Material tab now applies to Gap Fill pieces as it does to roads. Previously the material previewed over a Gap Fill, but clicking did not apply it (issue #35).
 
 ## Changelog for version 1.8.1
