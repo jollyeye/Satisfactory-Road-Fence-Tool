@@ -5,6 +5,7 @@
 #include "Buildables/RMBuildableRoad.h"
 #include "Buildables/RMBuildableIntersection.h"
 #include "RMRoadUtils.h"
+#include "RoadMakerModule.h"
 #include "FGRecipe.h"
 #include "ProceduralMeshComponent.h"
 #include "Net/UnrealNetwork.h"
@@ -732,9 +733,21 @@ void ARMRoadAdjustHologram::ApplyLookToSecondRoad()
 	RMHologramLook::Apply(mPreviewMeshB, Material, GetStencilForHologramMaterialState(mPlacementMaterialState));
 }
 
+void ARMRoadAdjustHologram::PostConstructMessageDeserialization()
+{
+	Super::PostConstructMessageDeserialization();
+	// Issue #39: shows in the server's log that a client's click arrived, and with which roads (Smooth Joint too).
+	if (HasAuthority())
+	{
+		UE_LOG(LogRoadMaker, Log, TEXT("%s: click received (road A %s, road B %s, %d roads at the joint)"), *GetClass()->GetName(),
+			*GetNameSafe(mRoadA), *GetNameSafe(mRoadB), mHubRoads.Num());
+	}
+}
+
 void ARMRoadAdjustHologram::CheckValidPlacement()
 {
-	if (mStep == 0 || !mRoadA)
+	// By the picked road, not mStep: mStep is not sent with the click, on the server it is always 0 (issue #39).
+	if (!mRoadA)
 	{
 		if (!mEnds.IsValidIndex(mAimed))
 		{
@@ -840,6 +853,7 @@ AActor* ARMRoadAdjustHologram::Construct(TArray<AActor*>& out_children, FNetCons
 				}
 			}
 			SetGrabbedRoadsHidden(false);
+			UE_LOG(LogRoadMaker, Warning, TEXT("Adjust Joint: could not rebuild the %d roads at the joint"), mHubRoads.Num());
 		}
 		mRoadsHidden = false;
 		mRoadA = nullptr;
@@ -897,6 +911,11 @@ AActor* ARMRoadAdjustHologram::Construct(TArray<AActor*>& out_children, FNetCons
 			}
 			SetGrabbedRoadsHidden(false);
 		}
+	}
+	if (!First)
+	{
+		UE_LOG(LogRoadMaker, Warning, TEXT("Adjust Joint: nothing built (road A %s, road B %s, curve points %d / %d)"),
+			*GetNameSafe(mRoadA), *GetNameSafe(mRoadB), A.Num(), B.Num());
 	}
 	mRoadsHidden = false;
 	mRoadA = nullptr;

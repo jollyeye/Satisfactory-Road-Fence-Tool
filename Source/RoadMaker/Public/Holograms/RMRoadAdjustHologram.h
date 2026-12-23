@@ -29,6 +29,7 @@ public:
 	virtual void SetMaterialState(EHologramMaterialState state) override;
 	virtual void Destroyed() override;
 	virtual void SetHologramNudgeLocation() override;
+	virtual void PostConstructMessageDeserialization() override;
 
 protected:
 	virtual bool TrySnapToRoadEnd(const FHitResult& hitResult) override;

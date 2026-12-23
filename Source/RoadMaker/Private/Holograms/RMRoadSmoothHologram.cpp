@@ -451,7 +451,8 @@ void ARMRoadSmoothHologram::RebuildCutMarks(const FTrim& A, const FTrim& B)
 
 void ARMRoadSmoothHologram::CheckValidPlacement()
 {
-	if (mStep == 1 && IsMouth())
+	// By what was picked, not mStep: mStep is not sent with the click, on the server it is always 0 (issue #39).
+	if (IsMouth())
 	{
 		TArray<FRMRoadEnd> Local;
 		FTrim Trim;
@@ -467,7 +468,7 @@ void ARMRoadSmoothHologram::CheckValidPlacement()
 		}
 		return;
 	}
-	if (mStep == 1 && IsHub())
+	if (IsHub())
 	{
 		TArray<FRMRoadEnd> Ends;
 		TArray<FTrim> Trims;
@@ -489,7 +490,7 @@ void ARMRoadSmoothHologram::CheckValidPlacement()
 		}
 		return;
 	}
-	if (mStep == 0 || !mRoadA || !mRoadB)
+	if (!mRoadA || !mRoadB)
 	{
 		if (!mEnds.IsValidIndex(mAimed))
 		{
@@ -558,6 +559,11 @@ AActor* ARMRoadSmoothHologram::Construct(TArray<AActor*>& out_children, FNetCons
 			{
 				UE_LOG(LogRoadMaker, Warning, TEXT("Smooth Joint: could not cut %s back by %.0f cm"), *Road->GetName(), mSetback);
 			}
+		}
+		else
+		{
+			UE_LOG(LogRoadMaker, Warning, TEXT("Smooth Joint: nothing built at the intersection (%s, road %s, mouth %d, setback %.0f cm)"),
+				*GetNameSafe(X), *GetNameSafe(Road), mMouthIndex, mSetback);
 		}
 		mMouthX = nullptr;
 		mMouthIndex = INDEX_NONE;
@@ -630,6 +636,8 @@ AActor* ARMRoadSmoothHologram::Construct(TArray<AActor*>& out_children, FNetCons
 		}
 		if (!Built && mHubRoads.Num() > 0)
 		{
+			UE_LOG(LogRoadMaker, Warning, TEXT("Smooth Joint: no intersection built (%d roads, all there: %d, setback %.0f cm)"), mHubRoads.Num(),
+				bAlive ? 1 : 0, mSetback);
 			Built = mHubRoads[0]; // never nothing (the build gun expects an actor)
 		}
 		mHubRoads.Reset();
@@ -683,6 +691,11 @@ AActor* ARMRoadSmoothHologram::Construct(TArray<AActor*>& out_children, FNetCons
 		{
 			UE_LOG(LogRoadMaker, Warning, TEXT("Smooth Joint: could not cut %s / %s back by %.0f cm"), *GetNameSafe(RoadA), *GetNameSafe(RoadB), mSetback);
 		}
+	}
+	else
+	{
+		UE_LOG(LogRoadMaker, Warning, TEXT("Smooth Joint: nothing built (road A %s, road B %s, setback %.0f cm)"), *GetNameSafe(RoadA),
+			*GetNameSafe(RoadB), mSetback);
 	}
 	mRoadsHidden = false;
 	mRoadA = nullptr;
