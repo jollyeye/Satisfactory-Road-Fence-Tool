@@ -13,7 +13,7 @@ Smooth Joint then.
 - To test: single player, both tools (two roads, three or more roads, a road at an intersection) work as before;
   then on a server.
 
-## Fix: street lights shine through roads (issue #38, written 2026-12-23, to build and test)
+## Fix: street lights shine through roads (issue #38, built 2026-12-23, tested by the user: the road blocks the light)
 Reproduced by the user on medium: light on the road and on the ground under it, also after turning the light off and on. A
 vanilla foundation blocks it once the light is turned off and on, also with `r.DistanceFieldShadowing 0`: not shadows.
 Likely cause: the game's light pool measures a spotlight's reach to the nearest foundation / non factory building
