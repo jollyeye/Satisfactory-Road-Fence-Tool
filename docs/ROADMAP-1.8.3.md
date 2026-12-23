@@ -13,6 +13,13 @@ Smooth Joint then.
 - To test: single player, both tools (two roads, three or more roads, a road at an intersection) work as before;
   then on a server.
 
-## Street lights shine through roads (issue #38, looked at 2026-12-23, not changed)
-Our road meshes cast shadows. Likely the game's street light casts none (not confirmed). Test: the same light on a
-raised vanilla foundation at night.
+## Fix: street lights shine through roads (issue #38, written 2026-12-23, to build and test)
+Reproduced by the user on medium: light on the road and on the ground under it, also after turning the light off and on. A
+vanilla foundation blocks it once the light is turned off and on, also with `r.DistanceFieldShadowing 0`: not shadows.
+Likely cause: the game's light pool measures a spotlight's reach to the nearest foundation / non factory building
+(`FFGPoolType::bAdjustHeight`); our roads do not seem to count.
+- `Lights/RMLampReach`: four times a second each pooled spotlight that has one of our roads, walking paths, intersections
+  or fills in its way gets a shorter radius, in the proportion the game used for what is below. Restored when the road
+  goes. `RM.LampReach 0` turns it off. The first 10 are logged ("Lamp reach: ...", the numbers to tune it with).
+- To test: ground under a high and a low road dark; the road still lit well, up to its edges; removing the road lights
+  the ground again; lights on foundations unchanged; fps with many lamps.

@@ -3,6 +3,7 @@
 #include "Replication/FGReplicationGraph.h"
 #include "Signs/RMIconLibraryTools.h"
 #include "RMSound.h"
+#include "Lights/RMLampReach.h"
 #include "LanePaint/RMLanePaint.h"
 #include "Snapping/RMVanillaSnapping.h"
 #include "Customization/RMRoadLinePaint.h"
@@ -96,6 +97,9 @@ void FRoadMakerModule::StartupModule()
 	// Customizer Material tab on fence walls (concrete / FICSIT / steel), switched in place.
 	RMFenceWallPaint::InstallHooks();
 	RMRoadLookPaint::InstallHooks();
+
+	// Street and flood lights stop at our roads (issue #38).
+	RMLampReach::Install();
 
 	// Road layer on the game map (1.3.0).
 	RMMapLayer::InstallHooks();
