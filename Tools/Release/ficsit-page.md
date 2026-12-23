@@ -41,8 +41,8 @@ Roads, intersections and road fences unlock in the **Road Maker** milestone in T
 - The Quick Switch menu (E) shows the Road Lines options with their icons.
 - Hover a road to preview, click to apply. Middle lines use the **primary colour**, side lines the **secondary colour**; roads have their own default swatch group ("Roads").
 
-### Road Tools (build menu)
-![The Road Tools tab: Cut Road, Join Road, Split Road, Merge Road, Adjust Curvature, Cut Fence and Join Fence](https://raw.githubusercontent.com/jollyeye/Satisfactory-Road-Fence-Tool/main/docs/screenshots/road-tools.png)
+### Road tools — Road Maker › Edit road and Edit fence
+![The road tools in the build menu, in an earlier version: Cut Road, Join Road, Split Road, Merge Road, Adjust Curvature, Cut Fence and Join Fence](https://raw.githubusercontent.com/jollyeye/Satisfactory-Road-Fence-Tool/main/docs/screenshots/road-tools.png)
 
 ![Smooth Joint: two straight roads meeting at a corner, the curve previewed with the cut-back marks, and the rounded result; Side Slopes: a raised road, and the same road with a cement-block bank down to the terrain](https://raw.githubusercontent.com/jollyeye/Satisfactory-Road-Fence-Tool/main/docs/screenshots/smooth-joint-side-slopes.jpg)
 
@@ -52,7 +52,7 @@ Roads, intersections and road fences unlock in the **Road Maker** milestone in T
 - **Edit fence:** **Cut Fence** and **Join Fence** (two fences of the same kind end to end, up to 1 km).
 - Lines, paint, markings, fences and paths are kept. A green outline shows what will be joined or merged.
 
-### Side Slopes (Road Tools)
+### Side Slopes — Road Maker › Edit road
 - Banks a raised road, walking path or intersection down to the terrain, so roads on fill look built into the landscape. Build modes:
   - **Normal slope (34°)**: 1 : 1.5, down to 8 m.
   - **Steep slope (53°)**: 1 : 0.75, down to 16 m.
@@ -82,7 +82,7 @@ Roads, intersections and road fences unlock in the **Road Maker** milestone in T
 - Satisfactory can't dig into the ground, so it's a covered road: bury it with foundations, or end it at a cliff.
 
 ### Curved Beams
-- Curved versions of the game's **Painted Beam, H-Beam, Cross Beam, Metal Beam, Round Concrete Beam, Braided Cable, Braided Cable Cluster and Shelf Beam**, in the game's own model, material and paint, next to the game's beams in the build menu. Up to 1 km long; cost per 4 m like the game's beams.
+- Curved versions of the game's **Painted Beam, H-Beam, Cross Beam, Metal Beam, Round Concrete Beam, Braided Cable, Braided Cable Cluster and Shelf Beam**, in the game's own model, material and paint, in the Road Maker tab's Curved Beams section. Up to 1 km long; cost per 4 m like the game's beams.
 - **Default (two clicks):** click a surface for the base (the beam leaves it straight out; scroll turns it), then a surface for the end (it arrives straight into it; scroll turns it). It curves smoothly between them: floor to floor makes a half circle; if the ends are turned differently it twists evenly, the shortest way round. H and the nudge keys move each end along the surface or in and out of it.
 - **Follow the Curve:** aim at a road (its top every 1 m across, out to its edges, or the arch under it), a fence wall (every 1 m in height), an intersection curb or a tunnel (along it, every eighth of its arch, or the arch at its end): the beam follows it, one click builds it. Scroll rolls it; H and the nudge keys move it sideways and up or down.
 - **Snapping:** the ends snap to beam ends (curved and the game's), a 1 m grid on foundations, walls and beams, beam connectors and supports, road ends every 1 m, fence walls and tunnels. The game's beams, beam supports and connectors snap to curved beams (connectors slide along them); wall attachments, signs and pillars snap to their sides every 1 m (45° turns).
@@ -105,7 +105,7 @@ Roads, intersections and road fences unlock in the **Road Maker** milestone in T
 - Aim at a road: the fence follows the whole edge on the side you look at, facing the road. On an intersection it follows the curb.
 - Free placement anywhere, snapping to the foundation grid, to points every 1 m across road ends, intersection ends and joints, and to the ends of other fences (within 1 m, carrying on from them). Started on one end of a road and ended on its other end, the same distance from its middle, the fence follows the road's curve.
 
-### Fence Walls — Walls › Fence Walls
+### Fence Walls — Road Maker › Fence Walls
 ![A steel fence wall, a steel mesh fence wall and a sign wall along a curved road over a hill](https://raw.githubusercontent.com/jollyeye/Satisfactory-Road-Fence-Tool/main/docs/screenshots/fence-walls-1.4.jpg)
 
 4 m and 1 m tall walls that follow a road edge (centred on it) or an intersection's curb, like the fences.
@@ -153,8 +153,15 @@ Roads, intersections and road fences unlock in the **Road Maker** milestone in T
 
 ### Notes
 - Translations: Chinese (Simplified) by muaxl. Every text can be translated; see GitHub issue #9.
-- Multiplayer support is included but has not been tested yet — please report issues.
+- Multiplayer and dedicated servers are supported but only lightly tested by the author: please report issues.
 - Source code: https://github.com/jollyeye/Satisfactory-Road-Fence-Tool
+
+## Changelog for version 1.8.3
+
+**Fixed**
+- **Street lights shone through raised roads** onto the ground below. Their light now stops at roads, walking paths, intersections and Gap Fills, as it does at foundations (issue #38).
+- **Road materials on Gap Fill in multiplayer:** for players on a server, clicking a Gap Fill with Asphalt, Concrete Blocks or Cyberpunk still did nothing in 1.8.2: the server refused it (issue #35).
+- **Smooth Joint and Adjust Joint in multiplayer** (issue #39): a likely cause of them doing nothing on a server is fixed, not yet confirmed on one. The server's log now shows when a click arrives and when nothing could be built; please send it if they still don't work.
 
 ## Changelog for version 1.8.2
 

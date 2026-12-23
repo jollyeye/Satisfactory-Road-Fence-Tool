@@ -13,6 +13,10 @@ Smooth Joint then.
 - To test: single player, both tools (two roads, three or more roads, a road at an intersection) work as before;
   then on a server.
 
+## Fix: road materials on Gap Fill in multiplayer (issue #35, written 2026-12-23, to build and test on a server)
+andrewfenn (1.8.2, server): still does nothing. 1.8.2 fixed the material descriptors, but a client's click goes through
+`URMRemoteCallObject::ServerSetRoadLook`, whose list of allowed pieces lacked `ARMBuildableFill`. Added.
+
 ## Fix: street lights shine through roads (issue #38, built 2026-12-23, tested by the user: the road blocks the light)
 Reproduced by the user on medium: light on the road and on the ground under it, also after turning the light off and on. A
 vanilla foundation blocks it once the light is turned off and on, also with `r.DistanceFieldShadowing 0`: not shadows.

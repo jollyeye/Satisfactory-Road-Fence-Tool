@@ -3,6 +3,7 @@
 #include "Buildables/RMBuildableFence.h"
 #include "Buildables/RMBuildableRoad.h"
 #include "Buildables/RMBuildableIntersection.h"
+#include "Buildables/RMBuildableFill.h"
 #include "Buildables/RMBuildableMarking.h"
 #include "FGCharacterPlayer.h"
 #include "Customization/RMRoadLinePaint.h"
@@ -42,7 +43,8 @@ void URMRemoteCallObject::ServerSetFenceWallLook_Implementation(ARMBuildableFenc
 
 void URMRemoteCallObject::ServerSetRoadLook_Implementation(ARMBuildableProcedural* Piece, uint8 Look)
 {
-	if (Piece && Look <= 2 && (Piece->IsA<ARMBuildableRoad>() || Piece->IsA<ARMBuildableIntersection>() || Piece->IsA<ARMBuildableMarking>()))
+	if (Piece && Look <= 2 && (Piece->IsA<ARMBuildableRoad>() || Piece->IsA<ARMBuildableIntersection>() || Piece->IsA<ARMBuildableFill>()
+		|| Piece->IsA<ARMBuildableMarking>()))
 	{
 		Piece->SetLook(Look);
 	}
