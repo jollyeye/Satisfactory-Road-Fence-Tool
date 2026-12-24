@@ -169,6 +169,31 @@ def variant_a(M):
     ext(M,rect(26,3,92,18),(0,-26,0),Z,X,Y,2,DARK,.5,2); 
     for k in range(9): boxy(M,5,-26.8,30+k*6.6,16,-25.4,33+k*6.6,RUB if 0 else STEEL,.3,1)
 
+def vent(m,x):
+    """louvred vent let into the shell: raised frame, black behind, tilted slats cut to the opening"""
+    P=[(-21.5,18.5),(4.6,18.5),(10.4,50.5),(15,62.5),(-15,62.5),(-21.5,36)]
+    ext(m,P,(x,0,0),Y,Z,X,.6,RUB,.1,2.6)
+    ol=outline(P,3,5); n=len(ol); w=2.; H=2.4; p3=lambda p,h:np.array([x+h,p[0],p[1]]); d3=lambda q,h=0:np.array([h,q[0],q[1]])/math.hypot(1,h)
+    ring=[(0,0,1,0),(0,H-.7,1,0),(.2,H-.2,.7,1),(.7,H,0,1),(w-.5,H,0,1),(w-.1,H-.2,-.7,1),(w,H-.6,-1,0),(w,.5,-1,0)]
+    for a,c in zip(ring,ring[1:]):
+        for i in range(n):
+            (p,pn),(q,qn)=ol[i],ol[(i+1)%n]
+            if np.linalg.norm(p-q)<1e-6: continue
+            nr=lambda v,r:np.array([r[3],v[0]*r[2],v[1]*r[2]])/math.hypot(r[2],r[3])
+            m.quad([p3(p-pn*a[0],a[1]),p3(q-qn*a[0],a[1]),p3(q-qn*c[0],c[1]),p3(p-pn*c[0],c[1])],[nr(pn,a),nr(qn,a),nr(qn,c),nr(pn,c)],DARK)
+    def span(z):
+        ys=[p[0]+(q[0]-p[0])*(z-p[1])/(q[1]-p[1]) for p,q in zip(P,P[1:]+P[:1]) if abs(q[1]-p[1])>1e-6 and min(p[1],q[1])<=z<=max(p[1],q[1])]
+        return min(ys)+w-.2,max(ys)-w+.2
+    N=9; z0=21.2; dz=(60.6-z0)/N
+    for k in range(N):
+        z=z0+k*dz; prof=[(.55,z+dz*1.02),(.8,z+dz*1.03),(1.95,z+dz*.62),(2.15,z+dz*.50),(2.1,z+dz*.36),(1.85,z+dz*.34),(.55,z+dz*.80)]
+        prof=[(a,min(max(b,20.6),60.4)) for a,b in prof]
+        for (a,za),(c,zc) in zip(prof,prof[1:]):
+            t=np.array([c-a,zc-za]); 
+            if np.linalg.norm(t)<1e-6: continue
+            nn=np.array([-t[1],0,t[0]])/np.linalg.norm(t); (l0,r0),(l1,r1)=span(za),span(zc)
+            m.quad([np.array([x+a,l0,za]),np.array([x+a,r0,za]),np.array([x+c,r1,zc]),np.array([x+c,l1,zc])],[nn]*4,14)
+
 def variant_b(M):
     # BLADE: two leaning shells around a dark core with a light seam
     foot=[(-31,-20),(-22,-31),(20,-31),(31,-20),(31,22),(22,31.5),(-22,31.5),(-31,22)]
@@ -197,11 +222,13 @@ def variant_b(M):
         m=Mesh()
         ext(m,shell,(9.6,0,0),Y,Z,X,9,PAINT,2.6,3.2)
         # inset facet: dark triangle panel with a light line, steel pivot disc on the arm's axis
-        ext(m,[(-21,19),(5,19),(10.2,50),(16,62),(-14.6,62),(-21,36)],(18.1,0,0),Y,Z,X,.9,DARK,.4,2.4)
-        for k in range(5):
-            z=24+k*7; w=5.5+k*1.25; ext(m,[(-17.6+max(0,(z-36))*.16,z),(w,z),(w+.6,z+3.4),(-17.6+max(0,(z-33))*.16,z+3.4)],(18.5,0,0),Y,Z,X,1.3,SEC,.4,1)
-        cyl(m,(17.8,7,HH),X,13.4,1.7,DARK,.5,48); lathe(m,(19,7,HH),X,[(12.3,0),(12.3,.9),(10.7,.9),(10.7,0)],LIGHT,48); cyl(m,(19,7,HH),X,9.6,2.0,STEEL,.8,40); cyl(m,(20.9,7,HH),X,5,1.,DARK,.4,6)
-        for k in range(6): a=k*math.pi/3+.5; cyl(m,(20.8,7+7.3*math.cos(a),HH+7.3*math.sin(a)),X,.95,.8,DARK,.2,12)
+        vent(m,18.2)
+        # lens: status ring, stepped dark barrel, glass dome with the glow deep inside
+        O=(0,7,HH); L=lambda prof,mat,n=64:lathe(m,O,X,prof,mat,n)
+        L([(14.2,18),(14.2,19.6),(13.7,20.1),(12.5,20.1),(12.5,19.4)],DARK); L([(12.5,19.6),(10.6,19.6)],LIGHT)
+        L([(10.6,19.2),(10.6,20.2),(10.2,20.6),(9.6,20.6),(9.2,20.2)],STEEL)
+        L([(9.2,20.2),(9.0,19.7),(8.7,19.7),(8.6,19.2),(8.2,19.2)],DARK)
+        R=8.3; h=2.3; S=(R*R+h*h)/(2*h); L([(S*math.sin(q),19.0+h-S+S*math.cos(q)) for q in np.linspace(math.asin(R/S),0,12)],13)
         if s<0: shift(M,m)
         else: M.t+=m.t
     # emitter between the shells

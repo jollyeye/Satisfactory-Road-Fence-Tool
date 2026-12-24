@@ -77,6 +77,8 @@ static M shade(int m,V p,float u,float w){M o;memset(&o,0,sizeof o);o.a=1;o.roug
   case 9:o.al=v(.012f,.013f,.016f);o.rough=.08f;o.coat=1;break;                                         // glass
   case 10:o.al=mul(v(.30f,.31f,.33f),.9f+.15f*n1);o.rough=.40f;o.coat=.7f;break;                       // secondary paint, grey
   case 11:o.al=v(.022f,.022f,.024f);o.rough=.75f;break;                                                 // rubber
+  case 13:o.al=v(.006f,.006f,.007f);o.rough=.05f;o.coat=1;break;
+  case 14:o.al=mul(v(.27f,.28f,.30f),.9f+.15f*n1);o.metal=1;o.rough=.36f+.1f*n2;break;
   default:o.al=mul(v(.10f,.13f,.055f),.6f+.5f*n1);o.rough=.9f;}
   return o;}
 static V trace(V o,V d,uint32_t*s,V*AL,V*NO,float*DE){V L=v(0,0,0),th=v(1,1,1);int spec=1;int bounce=0;*AL=v(1,1,1);*NO=v(0,0,0);*DE=1e4;int first=1;
@@ -89,6 +91,9 @@ static V trace(V o,V d,uint32_t*s,V*AL,V*NO,float*DE){V L=v(0,0,0),th=v(1,1,1);i
     if((int)q->mat==4){ if(spec)L=add(L,had(th,mul(m.em,m.a)));th=mul(th,1-m.a*.75f);o=add(p,mul(d,2e-2f));continue;}
     if((int)q->mat==3){if(first){*AL=v(1,1,1);*NO=n;*DE=t;}L=add(L,had(th,mul(m.em,spec?3.6f:3.f)));break;}
     if(first&&t>900){float fg=1-expf(-(t-900)/9000.f);L=add(L,mul(v(.62f,.68f,.74f),fg));th=mul(th,1-fg);}
+    if((int)q->mat==13&&spec){float ci=-dot(n,d),et=1/1.5f,k2=1-et*et*(1-ci*ci);V rf=norm(add(mul(d,et),mul(n,et*ci-sqrtf(k2))));float sx=rf.x<0?1:-1;float dep=5.5f;float tt=dep/fmaxf(fabsf(rf.x),.2f);float ly=p.y+rf.y*tt-7,lz=p.z+rf.z*tt-88;float r=sqrtf(ly*ly+lz*lz);
+      V hot=add(mul(LC,.55f),v(.55f,.42f,.22f));V e=add(mul(hot,7.f*expf(-r*r/.9f)),add(mul(LC,3.2f*expf(-r*r/5.f)),mul(LC,.24f*expf(-r*r/24.f))));
+      float rg=0;const float R0[4]={3.3f,4.7f,6.0f,7.2f};for(int i=0;i<4;i++){float dd=(r-R0[i])/.13f;rg+=expf(-dd*dd)*(.5f-.09f*i);}e=add(e,mul(add(mul(LC,.8f),v(.05f,.05f,.06f)),rg*.8f));if(r>8.2f)e=v(0,0,0);L=add(L,had(th,mul(e,1-(.04f+.96f*powf(1-fmaxf(ci,0),5)))));(void)sx;}
     if(first){*NO=n;*DE=t;*AL=m.metal>0?v(1,1,1):add(m.al,v(.04f,.04f,.04f));first=0;}
     p=add(p,mul(ng,2e-2f));float c=fminf(fmaxf(-dot(n,d),0),1);float fr=.04f+.96f*powf(1-c,5);
     float ps=m.metal>0?1:(m.coat>0?fr*m.coat:fr*(1-m.rough)*.7f);
