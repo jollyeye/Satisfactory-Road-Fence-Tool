@@ -2,7 +2,7 @@
 
 Started 2026-12-24, after 1.8.3 (released 2026-12-23).
 
-## Boom Barrier: new post, "Blade" (asked 2026-12-24, written, to build and test)
+## Boom Barrier: new post, "Blade" (asked 2026-12-24, built 2026-12-24, second version to build and test)
 The old post was too simple. Three designs were previewed (Cabinet, Blade, Projector); the user chose the Blade and dropped
 the others. It replaces the old model: barriers already built change too. The hologram arm, placement, modes, window and
 Automated Machines hooks are unchanged. Previews: `docs/concepts/boom-barrier/`.
@@ -12,13 +12,18 @@ Automated Machines hooks are unchanged. Previews: `docs/concepts/boom-barrier/`.
 - Asked by the user: a camera lens inside the light ring on both road sides, and a louvred vent instead of grey bars. The
   lens **glows in the paint's secondary colour**, at full brightness (a dark secondary gives its pale tint, black gives
   white: a glow in dark grey would not show).
-- Code: `RMBarrierModel` (plain geometry; about 3,800 triangles, 1,150 beyond 40 m, nothing past 250 m; made once and
-  shared). Still three materials: steel, `M_RM_BarrierBody` (vent grille removed), `M_RM_BarrierLight` (now the whole
+- Code: `RMBarrierModel` (plain geometry, made once and shared; three detail levels, see below). Still three materials: steel, `M_RM_BarrierBody` (vent grille removed), `M_RM_BarrierLight` (now the whole
   trim: dark parts, vent, status lights, lens, told apart by UV0.x; the lens' glow sits 5.5 cm behind the glass and moves
   with the view).
 - New build-menu icon. Text changed: `BoomBarrier.Desc` (the PO keeps the old translation, which lacks the lens colour:
   tell muaxl).
+- Second version (asked 2026-12-24, after the first build): the grey ribs up the back removed; a low-poly version added.
+  Detail levels: full (about 3,700 triangles) to 40 m; simpler (about 1,200: flat strips for the slats, no bolts) to
+  100 m; low poly (about 200: plain prisms, two materials instead of three, no shadow) to 250 m; then not drawn.
 - Checked outside the game: the geometry compiles against a small stand-in for the engine types and is what the previews
-  show; the lens shader's axes checked against exact geometry. Not checked: the engine build and the materials.
-- To test: old and new barriers show the new post; painting changes shells and lens; the three modes' lights; the switch at
-  40 m; the placement hologram; a barrier in a blueprint; the icon.
+  show; the lens shader's axes checked against exact geometry. The first version built without errors (update-log 2026-12-24).
+- To test: old and new barriers show the new post; painting changes shells and lens; the three modes' lights; the switches at
+  40 m and 100 m; the placement hologram; a barrier in a blueprint; the icon.
+
+## Stair path (asked 2026-12-24, not started)
+Noted as "stair path" only; the design is still to be decided with the user before building.

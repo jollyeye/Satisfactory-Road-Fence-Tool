@@ -19,7 +19,8 @@
 ARMBuildableBarrier::ARMBuildableBarrier(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer)
 {
-	mLODDistance = 4000.f; // beyond 40 m: a third of the triangles (no vent slats, bolts or ribs)
+	mLODDistance = 4000.f; // beyond 40 m: a third of the triangles (no vent slats or bolts)
+	mLOD2Distance = 10000.f; // beyond 100 m: low poly, no shadow
 	// E opens our window, like the game's building windows ("Press E to configure"): the game's own members, private,
 	// set through reflection on this class's defaults.
 	if (FSoftClassProperty* Widget = FindFProperty<FSoftClassProperty>(AFGBuildable::StaticClass(), TEXT("mInteractWidgetSoftClass")))
@@ -43,6 +44,8 @@ ARMBuildableBarrier::ARMBuildableBarrier(const FObjectInitializer& ObjectInitial
 	mMesh->CachedMaxDrawDistance = MaxDrawDistance;
 	mFarMesh->LDMaxDrawDistance = MaxDrawDistance;
 	mFarMesh->CachedMaxDrawDistance = MaxDrawDistance;
+	mFar2Mesh->LDMaxDrawDistance = MaxDrawDistance;
+	mFar2Mesh->CachedMaxDrawDistance = MaxDrawDistance;
 	mArmMesh->LDMaxDrawDistance = MaxDrawDistance;
 	mArmMesh->CachedMaxDrawDistance = MaxDrawDistance;
 }
@@ -86,17 +89,18 @@ void ARMBuildableBarrier::SetArmLength(float Length)
 	}
 }
 
-void ARMBuildableBarrier::BuildPostMesh(FRMMesh& Steel, FRMMesh& Body, FRMMesh& Trim, bool bFar)
+void ARMBuildableBarrier::BuildPostMesh(FRMMesh& Steel, FRMMesh& Body, FRMMesh& Trim, int32 Level)
 {
 	// The same for every barrier: made once per detail level (always on the game thread).
 	struct FParts
 	{
 		FRMMesh Steel, Body, Trim;
-		explicit FParts(bool bFarParts) { RMBarrierModel::Build(Steel, Body, Trim, bFarParts); }
+		explicit FParts(RMBarrierModel::EDetail Detail) { RMBarrierModel::Build(Steel, Body, Trim, Detail); }
 	};
-	static const FParts Near(false);
-	static const FParts Far(true);
-	const FParts& Parts = bFar ? Far : Near;
+	static const FParts Full(RMBarrierModel::EDetail::Full);
+	static const FParts Medium(RMBarrierModel::EDetail::Medium);
+	static const FParts Low(RMBarrierModel::EDetail::Low);
+	const FParts& Parts = Level >= 2 ? Low : Level == 1 ? Medium : Full;
 	Steel = Parts.Steel;
 	Body = Parts.Body;
 	Trim = Parts.Trim;
@@ -152,10 +156,13 @@ void ARMBuildableBarrier::RebuildMesh()
 	ApplyMaterial(1, mBodyMaterial);
 	Trim.ApplyToSection(mMesh, 2, true);
 	ApplyMaterial(2, mLightMaterial);
-	BuildPostMesh(Steel, Body, Trim, true);
+	BuildPostMesh(Steel, Body, Trim, 1);
 	ApplyFarSection(Steel, 0, mPostMaterial);
 	ApplyFarSection(Body, 1, mBodyMaterial);
 	ApplyFarSection(Trim, 2, mLightMaterial);
+	BuildPostMesh(Steel, Body, Trim, 2); // no steel: two sections
+	ApplyFar2Section(Body, 0, mBodyMaterial);
+	ApplyFar2Section(Trim, 1, mLightMaterial);
 
 	mArmMesh->ClearAllMeshSections();
 	mArmMesh->SetRelativeLocation(FVector(0.f, HingeFace, HingeHeight));
@@ -186,7 +193,7 @@ void ARMBuildableBarrier::ApplyPaint(const FFactoryCustomizationData& Data)
 void ARMBuildableBarrier::ApplyLight()
 {
 	const FLinearColor L = ModeColor(mMode);
-	for (UProceduralMeshComponent* M : { mMesh, mFarMesh })
+	for (UProceduralMeshComponent* M : { mMesh, mFarMesh, mFar2Mesh })
 	{
 		if (M)
 		{

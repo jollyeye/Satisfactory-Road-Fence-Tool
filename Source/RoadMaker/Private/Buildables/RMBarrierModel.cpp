@@ -4,8 +4,8 @@ namespace RMBarrierModel
 {
 	enum ECaps : uint8 { CapNone = 0, CapStart = 1, CapEnd = 2, CapBoth = 3 };
 
-	/** Outline with every corner rounded over Corner cm in Seg steps: points and outward normals, counter-clockwise. */
-	static void RoundOutline(TArray<FVector2D> Poly, float Corner, int32 Seg, TArray<FVector2D>& P, TArray<FVector2D>& N)
+	/** Makes an outline run counter-clockwise. */
+	static void Orient(TArray<FVector2D>& Poly)
 	{
 		const int32 Num = Poly.Num();
 		double Area = 0.0;
@@ -24,6 +24,13 @@ namespace RMBarrierModel
 				Poly[Num - 1 - I] = T;
 			}
 		}
+	}
+
+	/** Outline with every corner rounded over Corner cm in Seg steps: points and outward normals, counter-clockwise. */
+	static void RoundOutline(TArray<FVector2D> Poly, float Corner, int32 Seg, TArray<FVector2D>& P, TArray<FVector2D>& N)
+	{
+		Orient(Poly);
+		const int32 Num = Poly.Num();
 		for (int32 I = 0; I < Num; ++I)
 		{
 			const FVector2D B = Poly[I];
@@ -100,6 +107,17 @@ namespace RMBarrierModel
 	{
 		return Kind >= 0.f ? FVector2D(Kind, 0.0) : FVector2D((P.X + P.Y) * 0.01, P.Z * 0.01);
 	}
+
+	// The outlines: the foot from above, the others from the side (towards the arm, up).
+	static TArray<FVector2D> FootOutline() { return { FVector2D(-31.f, -20.f), FVector2D(-22.f, -31.5f), FVector2D(22.f, -31.5f), FVector2D(31.f, -20.f),
+		FVector2D(31.f, 20.f), FVector2D(22.f, 31.5f), FVector2D(-22.f, 31.5f), FVector2D(-31.f, 20.f) }; }
+	static TArray<FVector2D> CoreOutline() { return { FVector2D(-21.f, 8.f), FVector2D(16.f, 8.f), FVector2D(17.f, 50.f), FVector2D(25.5f, 72.f),
+		FVector2D(25.5f, 103.f), FVector2D(12.f, 117.5f), FVector2D(-6.f, 117.5f), FVector2D(-11.f, 88.f), FVector2D(-19.f, 40.f) }; }
+	static TArray<FVector2D> ShellOutline() { return { FVector2D(-27.f, 11.f), FVector2D(9.f, 11.f), FVector2D(13.f, 17.f), FVector2D(16.5f, 48.f),
+		FVector2D(28.5f, 72.f), FVector2D(28.5f, 106.f), FVector2D(14.f, 121.5f), FVector2D(-9.5f, 121.5f), FVector2D(-14.5f, 112.f),
+		FVector2D(-19.f, 66.f), FVector2D(-27.f, 34.f) }; }
+	static TArray<FVector2D> VentOutline() { return { FVector2D(-21.5f, 18.5f), FVector2D(4.6f, 18.5f), FVector2D(10.4f, 50.5f), FVector2D(15.f, 62.5f),
+		FVector2D(-15.f, 62.5f), FVector2D(-21.5f, 36.f) }; }
 
 	/** One row of an extruded or turned shape. */
 	struct FRow
@@ -268,12 +286,21 @@ namespace RMBarrierModel
 	{
 		const FVector Out(Side, 0.f, 0.f), Y = FVector::RightVector, Z = FVector::UpVector;
 		const FVector O = Out * Face;
-		const TArray<FVector2D> Poly = { FVector2D(-21.5f, 18.5f), FVector2D(4.6f, 18.5f), FVector2D(10.4f, 50.5f), FVector2D(15.f, 62.5f),
-			FVector2D(-15.f, 62.5f), FVector2D(-21.5f, 36.f) };
+		const TArray<FVector2D> Poly = VentOutline();
 		constexpr float Rim = 2.f;
 		if (bFar)
 		{
 			Extrude(Trim, Poly, O, Y, Z, Out, 1.8f, 0.4f, 2.f, 1, CapEnd, TrimDark);
+			// The slats as flat strips, so the vent doesn't change much where the versions switch.
+			for (int32 K = 0; K < 5; ++K)
+			{
+				const float H = 22.5f + K * 7.8f;
+				const float Left = H < 36.f ? -19.f : -19.f + (H - 36.f) * 0.245f;
+				const float Right = 3.f + (H - 18.5f) * 0.181f;
+				const FVector2D UV(TrimMetal, 0.0);
+				const FVector P = O + Out * 2.6f + Z * H;
+				Trim.AddQuad(P + Y * Left, P + Y * Right, P + Y * Right + Z * 4.f, P + Y * Left + Z * 4.f, Out, UV, UV, UV, UV);
+			}
 			return;
 		}
 		constexpr float High = 2.4f;
@@ -324,20 +351,88 @@ namespace RMBarrierModel
 		}
 	}
 
-	void Build(FRMMesh& Steel, FRMMesh& Body, FRMMesh& Trim, bool bFar)
+	/** A plain prism for the low-poly version: flat sides, Height along W, only the end cap if asked. */
+	static void Prism(FRMMesh& M, TArray<FVector2D> P, const FVector& O, const FVector& U, const FVector& V, const FVector& W, float Height,
+		uint8 Caps, float Kind)
 	{
+		Orient(P);
+		const FVector2D UV = UVFor(Kind, FVector::ZeroVector);
+		auto At = [&](int32 I, float H) { return O + U * P[I].X + V * P[I].Y + W * H; };
+		for (int32 I = 0; Height > 0.f && I < P.Num(); ++I)
+		{
+			const int32 J = (I + 1) % P.Num();
+			const FVector2D D = (P[J] - P[I]).GetSafeNormal();
+			M.AddQuad(At(I, 0.f), At(J, 0.f), At(J, Height), At(I, Height), U * D.Y - V * D.X, UV, UV, UV, UV);
+		}
+		TArray<int32> Tris;
+		ClipEars(P, Tris);
+		for (const uint8 Cap : { uint8(CapStart), uint8(CapEnd) })
+		{
+			if (!(Caps & Cap))
+			{
+				continue;
+			}
+			const FVector N = Cap == CapEnd ? W : -W;
+			const int32 First = M.Vertices.Num();
+			for (int32 I = 0; I < P.Num(); ++I)
+			{
+				M.AddVertex(At(I, Cap == CapEnd ? Height : 0.f), N, UV, U);
+			}
+			for (int32 T = 0; T + 2 < Tris.Num(); T += 3)
+			{
+				M.AddTriangle(First + Tris[T], First + Tris[T + 1], First + Tris[T + 2], N);
+			}
+		}
+	}
+
+	/** Far away: the same outlines as plain prisms, flat plates for the vent, ring and slot; no steel (two materials). */
+	static void BuildLow(FRMMesh& Body, FRMMesh& Trim)
+	{
+		const FVector X = FVector::ForwardVector, Y = FVector::RightVector, Z = FVector::UpVector;
+		Prism(Trim, FootOutline(), FVector::ZeroVector, X, Y, Z, 8.f, CapEnd, TrimMetal);
+		Prism(Trim, CoreOutline(), X * -9.7f, Y, Z, X, 19.4f, CapNone, TrimDark);
+		// The two light lines as one of the same width, a little out from the core.
+		TArray<FVector2D> P, N;
+		RoundOutline(CoreOutline(), 0.5f, 1, P, N);
+		AddRows(Trim, P, N, { { -1.f, 0.f, 1.f, 0.f }, { -1.f, 4.f, 1.f, 0.f } }, X * -2.f, Y, Z, X, TrimLight);
+		constexpr int32 Around = 8;
+		TArray<FVector2D> Ring;
+		for (int32 K = 0; K < Around; ++K)
+		{
+			Ring.Add(FVector2D(LensY + 12.8 * FMath::Cos(2.0 * PI * K / Around), LensZ + 12.8 * FMath::Sin(2.0 * PI * K / Around)));
+		}
+		for (const float Side : { 1.f, -1.f })
+		{
+			const FVector Out = X * Side;
+			Prism(Body, ShellOutline(), Out * 9.6f, Y, Z, Out, 9.f, CapBoth, 0.f);
+			Prism(Trim, VentOutline(), Out * 20.f, Y, Z, Out, 0.f, CapEnd, TrimDark);
+			Prism(Trim, Ring, Out * 20.f, Y, Z, Out, 0.f, CapEnd, TrimLight);
+			AddLens(Trim, Side, 21.f, Around, 1);
+		}
+		Prism(Trim, Rect(72.f, -9.5f, 104.f, 9.5f), Y * 20.f, Z, X, Y, 9.f, CapEnd, TrimDark);
+		Prism(Trim, Rect(78.6f, -6.1f, 97.4f, 6.1f), Y * 30.4f, Z, X, Y, 0.f, CapEnd, TrimLight);
+		Prism(Trim, Rect(79.5f, -5.2f, 96.5f, 5.2f), Y * 31.6f, Z, X, Y, 0.f, CapEnd, TrimBlack);
+		Trim.MarkUV1.SetNumZeroed(Trim.Vertices.Num());
+	}
+
+	void Build(FRMMesh& Steel, FRMMesh& Body, FRMMesh& Trim, EDetail Detail)
+	{
+		if (Detail == EDetail::Low)
+		{
+			BuildLow(Body, Trim);
+			return;
+		}
+		const bool bFar = Detail == EDetail::Medium;
 		const FVector X = FVector::ForwardVector, Y = FVector::RightVector, Z = FVector::UpVector;
 		const int32 Seg = bFar ? 1 : 2;
 
 		// The foot: a steel plate with cut corners, a bolt at each, a dark step on it.
-		const TArray<FVector2D> Foot = { FVector2D(-31.f, -20.f), FVector2D(-22.f, -31.5f), FVector2D(22.f, -31.5f), FVector2D(31.f, -20.f),
-			FVector2D(31.f, 20.f), FVector2D(22.f, 31.5f), FVector2D(-22.f, 31.5f), FVector2D(-31.f, 20.f) };
 		TArray<FVector2D> StepOutline;
-		for (const FVector2D& P : Foot)
+		for (const FVector2D& P : FootOutline())
 		{
 			StepOutline.Add(P * 0.86f);
 		}
-		Extrude(Steel, Foot, FVector::ZeroVector, X, Y, Z, 5.f, 1.f, 1.5f, 1, CapEnd, -1.f);
+		Extrude(Steel, FootOutline(), FVector::ZeroVector, X, Y, Z, 5.f, 1.f, 1.5f, 1, CapEnd, -1.f);
 		Extrude(Trim, StepOutline, Z * 5.f, X, Y, Z, 6.f, 1.8f, 2.f, 1, CapEnd, TrimDark);
 		if (!bFar)
 		{
@@ -353,35 +448,19 @@ namespace RMBarrierModel
 		}
 
 		// The dark core (its sides are inside the shells) and the two light lines round it.
-		const TArray<FVector2D> Core = { FVector2D(-21.f, 8.f), FVector2D(16.f, 8.f), FVector2D(17.f, 50.f), FVector2D(25.5f, 72.f),
-			FVector2D(25.5f, 103.f), FVector2D(12.f, 117.5f), FVector2D(-6.f, 117.5f), FVector2D(-11.f, 88.f), FVector2D(-19.f, 40.f) };
-		Extrude(Trim, Core, X * -9.7f, Y, Z, X, 19.4f, 0.f, 3.f, Seg, CapNone, TrimDark);
+		Extrude(Trim, CoreOutline(), X * -9.7f, Y, Z, X, 19.4f, 0.f, 3.f, Seg, CapNone, TrimDark);
 		for (const float At : { -5.4f, 3.4f })
 		{
 			TArray<FVector2D> P, N;
-			RoundOutline(Core, 3.f, Seg, P, N);
+			RoundOutline(CoreOutline(), 3.f, Seg, P, N);
 			AddRows(Trim, P, N, { { -0.35f, 0.f, 1.f, 0.f }, { -0.35f, 2.f, 1.f, 0.f } }, X * At, Y, Z, X, TrimLight);
 		}
-		if (!bFar)
-		{
-			// Short steel ribs up the back, between the light lines.
-			for (int32 K = 0; K < 9; ++K)
-			{
-				const float H = 23.5f + K * 6.6f;
-				const float Back = H < 40.f ? -21.f + (H - 8.f) * 0.0625f : -19.f + (H - 40.f) * 0.1667f;
-				Steel.AddBox(FVector(0.f, Back, H), X, Y, Z, FVector(2.6f, 1.1f, 1.4f), 100.f);
-			}
-		}
-
 		// The shells, and on each the lens in its light ring over the vent.
-		const TArray<FVector2D> Shell = { FVector2D(-27.f, 11.f), FVector2D(9.f, 11.f), FVector2D(13.f, 17.f), FVector2D(16.5f, 48.f),
-			FVector2D(28.5f, 72.f), FVector2D(28.5f, 106.f), FVector2D(14.f, 121.5f), FVector2D(-9.5f, 121.5f), FVector2D(-14.5f, 112.f),
-			FVector2D(-19.f, 66.f), FVector2D(-27.f, 34.f) };
 		const int32 Around = bFar ? 14 : 32;
 		for (const float Side : { 1.f, -1.f })
 		{
 			const FVector Out = X * Side;
-			Extrude(Body, Shell, Out * 9.6f, Y, Z, Out, 9.f, 2.6f, 3.2f, Seg, CapBoth, 0.f);
+			Extrude(Body, ShellOutline(), Out * 9.6f, Y, Z, Out, 9.f, 2.6f, 3.2f, Seg, CapBoth, 0.f);
 			AddVent(Trim, Side, 18.2f, bFar);
 			const FVector O(0.f, LensY, LensZ);
 			if (bFar)

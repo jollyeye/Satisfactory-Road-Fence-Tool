@@ -10,7 +10,7 @@
 // Automated Machines hooks (AM_ functions, found by name: no dependency): vehicle waiting / open conditions, the mode
 // action.
 // Local space: X along the road, Y across it towards the arm's end, Z up from the road surface at the post.
-// The post ("Blade", 1.9.0): RMBarrierModel. Materials: steel (foot plate, bolts, rims, ribs: the grid fence's posts), the
+// The post ("Blade", 1.9.0): RMBarrierModel. Materials: steel (foot plate, bolts, rims: the grid fence's posts), the
 // painted shells (primary colour), the trim (one material for the dark parts, the vent, the status lights in the mode's
 // colour and the lens, which glows in the secondary colour) and the arm (translucent red and white hologram).
 #pragma once
@@ -52,8 +52,11 @@ public:
 	bool ShouldBeOpen() const { return mMode == ERMBarrierMode::Open || (mMode == ERMBarrierMode::Automatic && mVehicleNear); }
 	static FText ModeName(ERMBarrierMode Mode);
 
-	/** The post, local space: steel parts, the painted shells, the trim. The hologram shows the same. bFar: the distance version. */
-	static void BuildPostMesh(FRMMesh& OutSteel, FRMMesh& OutBody, FRMMesh& OutTrim, bool bFar = false);
+	/**
+	 * The post, local space: steel parts, the painted shells, the trim. The hologram shows the same.
+	 * Level: 0 full, 1 simpler, 2 low poly (OutSteel stays empty).
+	 */
+	static void BuildPostMesh(FRMMesh& OutSteel, FRMMesh& OutBody, FRMMesh& OutTrim, int32 Level = 0);
 	/** The arm, arm space (origin on the slot's face, along +Y): Length is from the post's centre line. */
 	static void BuildArmMesh(float Length, FRMMesh& Out);
 	/** The status lights' colour for a mode (linear, before the material's glow). */
@@ -80,7 +83,7 @@ public:
 	UFUNCTION() FText AM_Info_Open() const;
 	UFUNCTION() FText AM_Info_Mode() const;
 
-	/** Foot plate, bolts, rims and ribs (the grid fence's posts). */
+	/** Foot plate, bolts, rims (the grid fence's posts). */
 	UPROPERTY(EditDefaultsOnly, Category = "Road Maker|Look")
 	UMaterialInterface* mPostMaterial = nullptr;
 	/** The shells: plastic in the paint's primary colour. */

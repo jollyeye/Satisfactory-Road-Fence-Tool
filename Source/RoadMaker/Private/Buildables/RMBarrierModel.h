@@ -23,9 +23,16 @@ namespace RMBarrierModel
 	constexpr float LensRise = 2.3f;
 	constexpr float LensSphere = (LensRadius * LensRadius + LensRise * LensRise) / (2.f * LensRise);
 
+	enum class EDetail : uint8
+	{
+		Full,
+		Medium, // no slats, bolts or fine edges
+		Low     // plain prisms: painted shells and trim only, no steel
+	};
+
 	/**
 	 * Steel (foot plate, bolts, lens rim, arm slot rim), the painted shells, the trim (all the rest, see above).
-	 * Local space as the barrier's: X along the road, Y towards the arm's end, Z up. bFar: the simple distance version.
+	 * Local space as the barrier's: X along the road, Y towards the arm's end, Z up.
 	 */
-	void Build(FRMMesh& Steel, FRMMesh& Body, FRMMesh& Trim, bool bFar);
+	void Build(FRMMesh& Steel, FRMMesh& Body, FRMMesh& Trim, EDetail Detail);
 }
