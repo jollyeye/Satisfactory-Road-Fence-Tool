@@ -389,8 +389,8 @@ namespace RMBarrierModel
 	static void BuildLow(FRMMesh& Body, FRMMesh& Trim)
 	{
 		const FVector X = FVector::ForwardVector, Y = FVector::RightVector, Z = FVector::UpVector;
-		Prism(Trim, FootOutline(), FVector::ZeroVector, X, Y, Z, 8.f, CapEnd, TrimMetal);
-		Prism(Trim, CoreOutline(), X * -9.7f, Y, Z, X, 19.4f, CapNone, TrimDark);
+		Prism(Trim, FootOutline(), FVector::ZeroVector, X, Y, Z, 8.f, CapBoth, TrimMetal);
+		Prism(Trim, CoreOutline(), X * -9.7f, Y, Z, X, 19.4f, CapBoth, TrimDark);
 		// The two light lines as one of the same width, a little out from the core.
 		TArray<FVector2D> P, N;
 		RoundOutline(CoreOutline(), 0.5f, 1, P, N);
@@ -433,6 +433,7 @@ namespace RMBarrierModel
 			StepOutline.Add(P * 0.86f);
 		}
 		Extrude(Steel, FootOutline(), FVector::ZeroVector, X, Y, Z, 5.f, 1.f, 1.5f, 1, CapEnd, -1.f);
+		Prism(Steel, FootOutline(), FVector::ZeroVector, X, Y, Z, 0.f, CapStart, -1.f); // seen where it hangs over an edge
 		Extrude(Trim, StepOutline, Z * 5.f, X, Y, Z, 6.f, 1.8f, 2.f, 1, CapEnd, TrimDark);
 		if (!bFar)
 		{
@@ -447,8 +448,8 @@ namespace RMBarrierModel
 			}
 		}
 
-		// The dark core (its sides are inside the shells) and the two light lines round it.
-		Extrude(Trim, CoreOutline(), X * -9.7f, Y, Z, X, 19.4f, 0.f, 3.f, Seg, CapNone, TrimDark);
+		// The dark core (closed: its sides show past the shells' rounded edges and at the bottom) and the two light lines round it.
+		Extrude(Trim, CoreOutline(), X * -9.7f, Y, Z, X, 19.4f, 0.f, 3.f, Seg, CapBoth, TrimDark);
 		for (const float At : { -5.4f, 3.4f })
 		{
 			TArray<FVector2D> P, N;
@@ -479,8 +480,9 @@ namespace RMBarrierModel
 			Turn(Trim, { FVector2D(9.2f, 20.2f), FVector2D(8.9f, 19.7f), FVector2D(8.6f, 19.7f), FVector2D(8.2f, 19.1f) }, O, Y, Z, Out, Around, TrimDark);
 			AddLens(Trim, Side, 19.f, Around, 3);
 		}
-		Extrude(Steel, { FVector2D(-7.f, 117.f), FVector2D(11.f, 117.f), FVector2D(8.5f, 120.f), FVector2D(-5.5f, 120.f) }, X * -9.6f, Y, Z, X,
-			19.2f, 0.f, 0.5f, 1, CapNone, -1.f);
+		// The steel bridge on top: its ends well inside the shells, past their rounded edges.
+		Extrude(Steel, { FVector2D(-7.f, 117.f), FVector2D(11.f, 117.f), FVector2D(8.5f, 120.f), FVector2D(-5.5f, 120.f) }, X * -13.f, Y, Z, X,
+			26.f, 0.f, 0.5f, 1, CapNone, -1.f);
 
 		// The arm's slot between the shells: dark block, steel rim, status light line, black slot (its face where the arm starts).
 		constexpr float Arm = 88.f;

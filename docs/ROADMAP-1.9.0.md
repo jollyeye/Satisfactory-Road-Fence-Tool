@@ -18,8 +18,12 @@ Automated Machines hooks are unchanged. Previews: `docs/concepts/boom-barrier/`.
 - New build-menu icon. Text changed: `BoomBarrier.Desc` (the PO keeps the old translation, which lacks the lens colour:
   tell muaxl).
 - Second version (asked 2026-12-24, after the first build): the grey ribs up the back removed; a low-poly version added.
-  Detail levels: full (about 3,700 triangles) to 40 m; simpler (about 1,200: flat strips for the slats, no bolts) to
+  Detail levels: full (about 3,900 triangles) to 40 m; simpler (about 1,300: flat strips for the slats, no bolts) to
   100 m; low poly (about 200: plain prisms, two materials instead of three, no shadow) to 250 m; then not drawn.
+- After the first test (2026-12-24, to build and test): the steel bridge on top stopped short of the shells' rounded edges
+  (now runs 3.4 cm further into both); the dark core had no sides, seen past the shells at the bottom (closed in all three
+  detail levels); the foot's underside closed too (seen where it hangs over an edge). Scanned from 72 directions for other
+  open faces: none.
 - Checked outside the game: the geometry compiles against a small stand-in for the engine types and is what the previews
   show; the lens shader's axes checked against exact geometry. The first version built without errors (update-log 2026-12-24).
 - To test: old and new barriers show the new post; painting changes shells and lens; the three modes' lights; the switches at
