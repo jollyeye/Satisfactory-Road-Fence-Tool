@@ -66,9 +66,9 @@ Roads, intersections and road fences unlock in the **Road Maker** milestone in T
 
 ### Boom Barrier
 - A post on the road's edge and a red and white hologram arm across the road (2 to 20 m). Click the side for the post (a road or walking path edge), then the other side straight across. On foundations the post and the arm's end snap to the foundation grid; scroll turns the arm by 90°.
-- Press E to choose its mode, shown by the post's light: **Automatic** (orange: the arm draws back while a vehicle is near), **Always open** (green), **Always closed** (red: self-driving vehicles coming towards it stop just before the arm, and drive on when it opens). Vehicles driven by a player are never stopped.
+- Press E to choose its mode, shown by the post's lights: **Automatic** (orange: the arm draws back while a vehicle is near), **Always open** (green), **Always closed** (red: self-driving vehicles coming towards it stop just before the arm, and drive on when it opens). Vehicles driven by a player are never stopped.
 - The arm is a hologram: players, creatures and vehicles pass through it, and vehicle paths stay valid.
-- The body can be painted (FICSIT colours by default).
+- Can be painted (FICSIT colours by default): the post takes the primary colour, its two camera lenses glow in the secondary colour.
 - With **Automated Machines** installed, its window has an Automation button: set the mode from any event, and react to a vehicle waiting.
 
 ### Sign Gantry
@@ -155,6 +155,11 @@ Roads, intersections and road fences unlock in the **Road Maker** milestone in T
 - Translations: Chinese (Simplified) by muaxl. Every text can be translated; see GitHub issue #9.
 - Multiplayer and dedicated servers are supported but only lightly tested by the author: please report issues.
 - Source code: https://github.com/jollyeye/Satisfactory-Road-Fence-Tool
+
+## Changelog for version 1.9.0
+
+**Changed**
+- **Boom Barrier: a new post.** Two painted shells round a dark core, light lines and rings that show the mode (green, orange, red), a vent, and a camera lens on both road sides that glows in the paint's secondary colour. Barriers already built get the new post too; the hologram arm and everything it does are unchanged.
 
 ## Changelog for version 1.8.3
 

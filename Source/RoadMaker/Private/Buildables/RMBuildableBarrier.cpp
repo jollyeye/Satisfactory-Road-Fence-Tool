@@ -11,6 +11,7 @@
 #include "WheeledVehicles/FGWheeledVehicleIdentifier.h"
 #include "WheeledVehicles/FGVehicleSubsystem.h"
 #include "RMGeometry.h"
+#include "Buildables/RMBarrierModel.h"
 #include "UI/RMBarrierWindow.h"
 #include "RoadMakerModule.h"
 #include "Buildables/RMBuildableRoad.h"
@@ -18,7 +19,7 @@
 ARMBuildableBarrier::ARMBuildableBarrier(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer)
 {
-	mLODDistance = 0.f; // small: drawn in full
+	mLODDistance = 4000.f; // beyond 40 m: a third of the triangles (no vent slats, bolts or ribs)
 	// E opens our window, like the game's building windows ("Press E to configure"): the game's own members, private,
 	// set through reflection on this class's defaults.
 	if (FSoftClassProperty* Widget = FindFProperty<FSoftClassProperty>(AFGBuildable::StaticClass(), TEXT("mInteractWidgetSoftClass")))
@@ -29,7 +30,7 @@ ARMBuildableBarrier::ARMBuildableBarrier(const FObjectInitializer& ObjectInitial
 	{
 		Useable->SetPropertyValue_InContainer(this, true);
 	}
-	mAllowColoring = true; // the body, in the primary colour (FICSIT by default)
+	mAllowColoring = true; // the shells in the primary colour, the lens glows in the secondary (FICSIT by default)
 	mArmMesh = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("BarrierArm"));
 	mArmMesh->SetupAttachment(mMesh);
 	// A hologram: nothing collides with it, nothing aims at it (the build gun aims at the post), no shadow.
@@ -40,6 +41,8 @@ ARMBuildableBarrier::ARMBuildableBarrier(const FObjectInitializer& ObjectInitial
 	// Small: not drawn past 250 m (many barriers cost nothing far away).
 	mMesh->LDMaxDrawDistance = MaxDrawDistance;
 	mMesh->CachedMaxDrawDistance = MaxDrawDistance;
+	mFarMesh->LDMaxDrawDistance = MaxDrawDistance;
+	mFarMesh->CachedMaxDrawDistance = MaxDrawDistance;
 	mArmMesh->LDMaxDrawDistance = MaxDrawDistance;
 	mArmMesh->CachedMaxDrawDistance = MaxDrawDistance;
 }
@@ -83,46 +86,25 @@ void ARMBuildableBarrier::SetArmLength(float Length)
 	}
 }
 
-void ARMBuildableBarrier::BuildPostMesh(FRMMesh& Steel, FRMMesh& Body, FRMMesh& Light)
+void ARMBuildableBarrier::BuildPostMesh(FRMMesh& Steel, FRMMesh& Body, FRMMesh& Trim, bool bFar)
 {
-	const FVector X = FVector::ForwardVector, Y = FVector::RightVector, Z = FVector::UpVector;
-	// Steel base plate with a bolt in each corner.
-	Steel.AddBox(FVector(0.f, 0.f, PlateHeight * 0.5f), X, Y, Z, FVector(PlateHalf, PlateHalf, PlateHeight * 0.5f), 100.f);
-	const float B = PlateHalf - 6.f;
-	for (const FVector2D& C : { FVector2D(B, B), FVector2D(-B, B), FVector2D(B, -B), FVector2D(-B, -B) })
+	// The same for every barrier: made once per detail level (always on the game thread).
+	struct FParts
 	{
-		RMGeometry::AddBeveledPost(FVector(C.X, C.Y, PlateHeight), X, Y, Z, 2.2f, 2.5f, 0.8f, Steel);
-	}
-	// The painted body (rounded edges in the lighting), the light band all around, the steel cap.
-	const int32 BodyFirst = Body.Vertices.Num();
-	RMGeometry::AddBeveledPost(FVector(0.f, 0.f, PlateHeight), X, Y, Z, BodyHalf, BodyTop - PlateHeight, 3.f, Body);
-	// The faces along the road (+X and -X: the 1st and 3rd side, 12 vertices each) get u + 2: the material draws the
-	// vent grille there (in the normal map), low on the face.
-	for (const int32 Face : { 0, 2 })
-	{
-		for (int32 V = BodyFirst + Face * 12; V < BodyFirst + Face * 12 + 12; ++V)
-		{
-			Body.UVs[V].X += 2.f;
-		}
-	}
-	Light.AddBox(FVector(0.f, 0.f, (BodyTop + LightTop) * 0.5f), X, Y, Z, FVector(BodyHalf - 0.5f, BodyHalf - 0.5f, (LightTop - BodyTop) * 0.5f), 100.f);
-	RMGeometry::AddBeveledPost(FVector(0.f, 0.f, LightTop), X, Y, Z, BodyHalf + 2.f, PostHeight - LightTop, 1.5f, Steel);
-	{
-		// The cap's underside (it overhangs the band by 2.5 cm), facing down.
-		const float C = BodyHalf + 2.f;
-		Steel.AddQuad(FVector(-C, -C, LightTop), FVector(C, -C, LightTop), FVector(C, C, LightTop), FVector(-C, C, LightTop), -Z,
-			FVector2D(0.f, 0.f), FVector2D(1.f, 0.f), FVector2D(1.f, 1.f), FVector2D(0.f, 1.f));
-	}
-	// The hinge block on the road side, the arm comes out of its face.
-	const float HingeDepth = HingeFace - BodyHalf;
-	Steel.AddBox(FVector(0.f, BodyHalf + HingeDepth * 0.5f, HingeHeight), X, Y, Z, FVector(11.f, HingeDepth * 0.5f, 13.f), 100.f);
-	Steel.AddBox(FVector(0.f, HingeFace + 0.6f, HingeHeight), X, Y, Z, FVector(6.f, 0.6f, ArmHalfHeight + 2.f), 100.f); // the emitter's rim
-	RMGeometry::MapToPoleChrome(Steel);
+		FRMMesh Steel, Body, Trim;
+		explicit FParts(bool bFarParts) { RMBarrierModel::Build(Steel, Body, Trim, bFarParts); }
+	};
+	static const FParts Near(false);
+	static const FParts Far(true);
+	const FParts& Parts = bFar ? Far : Near;
+	Steel = Parts.Steel;
+	Body = Parts.Body;
+	Trim = Parts.Trim;
 }
 
 void ARMBuildableBarrier::BuildArmMesh(float Length, FRMMesh& Out)
 {
-	// Arm space: the hinge block's face at the origin, the arm along +Y to PostHalf + Length from the post's centre.
+	// Arm space: the slot's face at the origin, the arm along +Y to PostHalf + Length from the post's centre.
 	// UV0: x = stripes (a red and a white one per 1.0), y = 0..1 across each long face (the material's edge glow).
 	const float L = FMath::Max(PostHalf + Length - HingeFace, 10.f);
 	const float U = L / (2.f * StripeLength);
@@ -162,14 +144,18 @@ void ARMBuildableBarrier::RebuildMesh()
 	}
 	mMesh->ClearAllMeshSections();
 	ClearFarMesh();
-	FRMMesh Steel, Body, Light;
-	BuildPostMesh(Steel, Body, Light);
+	FRMMesh Steel, Body, Trim;
+	BuildPostMesh(Steel, Body, Trim);
 	Steel.ApplyToSection(mMesh, 0, true);
 	ApplyMaterial(0, mPostMaterial);
 	Body.ApplyToSection(mMesh, 1, true);
 	ApplyMaterial(1, mBodyMaterial);
-	Light.ApplyToSection(mMesh, 2, true);
+	Trim.ApplyToSection(mMesh, 2, true);
 	ApplyMaterial(2, mLightMaterial);
+	BuildPostMesh(Steel, Body, Trim, true);
+	ApplyFarSection(Steel, 0, mPostMaterial);
+	ApplyFarSection(Body, 1, mBodyMaterial);
+	ApplyFarSection(Trim, 2, mLightMaterial);
 
 	mArmMesh->ClearAllMeshSections();
 	mArmMesh->SetRelativeLocation(FVector(0.f, HingeFace, HingeHeight));
@@ -194,8 +180,19 @@ void ARMBuildableBarrier::ApplyPaint(const FFactoryCustomizationData& Data)
 		M->SetCustomPrimitiveDataVector4(ARMBuildableRoad::PrimaryColorIndex, FVector4(P.R, P.G, P.B, 1.0));
 		M->SetCustomPrimitiveDataVector4(ARMBuildableRoad::SecondaryColorIndex, FVector4(S.R, S.G, S.B, 1.0));
 	});
+	ApplyLight();
+}
+
+void ARMBuildableBarrier::ApplyLight()
+{
 	const FLinearColor L = ModeColor(mMode);
-	mMesh->SetCustomPrimitiveDataVector4(LightColorIndex, FVector4(L.R, L.G, L.B, 1.0));
+	for (UProceduralMeshComponent* M : { mMesh, mFarMesh })
+	{
+		if (M)
+		{
+			M->SetCustomPrimitiveDataVector4(LightColorIndex, FVector4(L.R, L.G, L.B, 1.0));
+		}
+	}
 }
 
 void ARMBuildableBarrier::ApplyCustomizationData_Implementation(const FFactoryCustomizationData& customizationData)
@@ -368,8 +365,7 @@ void ARMBuildableBarrier::ReleaseVehicles()
 
 void ARMBuildableBarrier::UpdateArm(bool bSnap)
 {
-	const FLinearColor L = ModeColor(mMode);
-	mMesh->SetCustomPrimitiveDataVector4(LightColorIndex, FVector4(L.R, L.G, L.B, 1.0));
+	ApplyLight();
 	const float Target = ShouldBeOpen() ? 0.f : 1.f;
 	if (bSnap || !HasActorBegunPlay())
 	{
@@ -397,7 +393,7 @@ void ARMBuildableBarrier::StepArm()
 
 void ARMBuildableBarrier::ApplyArm()
 {
-	// Drawn back into the hinge block: squeezed along its length towards the block's face (eased), hidden once in.
+	// Drawn back into the slot: squeezed along its length towards the slot's face (eased), hidden once in.
 	const float Ease = mArmOut * mArmOut * (3.f - 2.f * mArmOut);
 	mArmMesh->SetRelativeScale3D(FVector(1.f, FMath::Max(Ease, 0.01f), 1.f));
 	mArmMesh->SetVisibility(Ease > 0.01f);

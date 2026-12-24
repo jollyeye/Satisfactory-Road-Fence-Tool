@@ -1210,60 +1210,94 @@ holo_instance(cyber_body)
 log("Cyberpunk road body")
 
 # --- Boom barrier (1.6.0) ------------------------------------------------------------------------
-# Body: the cyberpunk road's plastic without the circuit (primary colour x 0.8, glossy), FICSIT orange by default.
+# Body (the two shells): the cyberpunk road's plastic without the circuit (primary colour x 0.8, glossy), FICSIT orange
+# by default.
 barrier_body = new_material("M_RM_BarrierBody")
 bb_primary = cpd_param(barrier_body, "MiddleLineColor", 24, unreal.LinearColor(0.94, 0.33, 0.06, 1.0), -600, 0)
 bb_col = node(barrier_body, unreal.MaterialExpressionMultiply, -300, 0)
 link(bb_primary, "", bb_col, "A")
 link(const(barrier_body, 0.8, -500, 80), "", bb_col, "B")
-# The vent grille on the faces along the road (u + 2 from the code), in the normal map: a recessed panel 26 x 20 cm,
-# 10 cm above the plate, with five 2 cm slots; the slots dark. Body: 44 cm wide, 98 cm tall (v 0 at the top).
-BARRIER_VENT_HLSL = r"""
-float2 r = float2(0.0, 0.0);
-if (UV.x > 1.5)
-{
-    float x = (UV.x - 2.5) * 44.0;          // cm across the face, from its middle
-    float z = (1.0 - UV.y) * 98.0;          // cm up from the plate
-    float inx = 1.0 - smoothstep(13.0, 13.5, abs(x));
-    float inz = smoothstep(9.5, 10.0, z) * (1.0 - smoothstep(30.0, 30.5, z));
-    float p = frac((z - 10.0) / 4.0);
-    float slot = smoothstep(0.18, 0.28, p) * (1.0 - smoothstep(0.68, 0.78, p));
-    float m = inx * inz;
-    r.x = -m * (0.4 + 1.2 * slot);
-    r.y = m * slot;
-}
-return r;
-"""
-bb_uv = node(barrier_body, unreal.MaterialExpressionTextureCoordinate, -1000, 300, coordinate_index=0)
-bb_vent = custom(barrier_body, BARRIER_VENT_HLSL, unreal.CustomMaterialOutputType.CMOT_FLOAT2, ["UV"], -750, 300, "Vent")
-link(bb_uv, "", bb_vent, "UV")
-bb_h = node(barrier_body, unreal.MaterialExpressionComponentMask, -500, 300, r=True, g=False, b=False, a=False)
-link(bb_vent, "", bb_h, "")
-bb_slot = node(barrier_body, unreal.MaterialExpressionComponentMask, -500, 400, r=False, g=True, b=False, a=False)
-link(bb_vent, "", bb_slot, "")
-bb_dark = node(barrier_body, unreal.MaterialExpressionLinearInterpolate, -150, 0)
-link(bb_col, "", bb_dark, "A")
-link(const(barrier_body, 0.02, -300, 120), "", bb_dark, "B")
-link(bb_slot, "", bb_dark, "Alpha")
-MEL.connect_material_property(bb_dark, "", MP.MP_BASE_COLOR)
+MEL.connect_material_property(bb_col, "", MP.MP_BASE_COLOR)
 MEL.connect_material_property(const(barrier_body, 0.14, -300, 200), "", MP.MP_ROUGHNESS)
-bump_normal(barrier_body, bb_h, 1.0, None, 0, 600)
 holo_fade(barrier_body)
 finish(barrier_body)
 holo_instance(barrier_body)
 
-# Light band: glows in the mode's colour (custom primitive data 32, set in code: green / orange / red).
+# Trim: everything else that is not chrome steel, in one material (one draw call). UV0.x says what a vertex is
+# (RMBarrierModel.h): 0 dark paint, 1 gunmetal (vent slats), 2 black (depths), 3 status light (custom primitive data 32,
+# set in code: green / orange / red), 4 the lens.
+BARRIER_TRIM_COLOR_HLSL = r"""
+float id = floor(UV.x + 0.5);
+if (id > 3.5) return float3(0.006, 0.006, 0.007);
+if (id > 2.5) return L.rgb * 0.3;
+if (id > 1.5) return float3(0.012, 0.012, 0.013);
+if (id > 0.5) return float3(0.27, 0.28, 0.30);
+return float3(0.045, 0.048, 0.054);
+"""
+BARRIER_TRIM_SURFACE_HLSL = r"""
+float id = floor(UV.x + 0.5);
+if (id > 3.5) return float2(0.06, 0.0);
+if (id > 2.5) return float2(0.30, 0.0);
+if (id > 1.5) return float2(0.85, 0.0);
+if (id > 0.5) return float2(0.36, 1.0);
+return float2(0.42, 0.0);
+"""
+# The lens: a glass dome (sphere radius 16.13 cm: LensSphere in RMBarrierModel.h) with a glowing point 5.5 cm behind it
+# and faint rings round it, seen through the glass (the view ray bent by it), so the point moves with the view like a real
+# lens. Glows in the secondary paint colour at full brightness (a dark secondary gives its pale tint, black gives white).
+# UV1 = cm from the lens' middle: x along the wall (the outward direction turned 90 degrees about up), y up. The barrier
+# always stands upright, so the outward direction comes back from the dome's normal.
+BARRIER_TRIM_GLOW_HLSL = r"""
+float id = floor(UV.x + 0.5);
+if (id < 2.5) return float3(0.0, 0.0, 0.0);
+if (id < 3.5) return L.rgb * 8.0;
+float3 n = normalize(N);
+float3 toCam = normalize(C);
+float2 q = P / 16.126;
+float up = sqrt(saturate(1.0 - dot(q, q)));
+float2 side = float2(-n.y, n.x);
+float2 outDir = normalize(up * n.xy - q.x * side);
+float3 ray = refract(-toCam, n, 1.0 / 1.5);
+float t = 5.5 / max(-dot(ray.xy, outDir), 0.2);
+float2 hit = P + t * float2(dot(ray.xy, float2(-outDir.y, outDir.x)), ray.z);
+float r = length(hit);
+float3 s = (S.rgb + 0.004) / (max(S.r, max(S.g, S.b)) + 0.004);
+float3 glow = (s * 0.55 + float3(0.45, 0.45, 0.45)) * 14.0 * exp(-r * r / 0.9);
+glow += s * (6.4 * exp(-r * r / 5.0) + 0.5 * exp(-r * r / 24.0));
+float ring = 0.0;
+ring += 0.50 * exp(-(r - 3.3) * (r - 3.3) * 59.0);
+ring += 0.41 * exp(-(r - 4.7) * (r - 4.7) * 59.0);
+ring += 0.32 * exp(-(r - 6.0) * (r - 6.0) * 59.0);
+ring += 0.23 * exp(-(r - 7.2) * (r - 7.2) * 59.0);
+glow += (s * 0.8 + 0.05) * ring * 1.6;
+float fresnel = 0.04 + 0.96 * pow(1.0 - saturate(dot(n, toCam)), 5.0);
+return r > 8.2 ? float3(0.0, 0.0, 0.0) : glow * (1.0 - fresnel);
+"""
 barrier_light = new_material("M_RM_BarrierLight")
-bl_col = cpd_param(barrier_light, "LightColor", 32, unreal.LinearColor(1.0, 0.32, 0.0, 1.0), -600, 0)
-bl_base = node(barrier_light, unreal.MaterialExpressionMultiply, -300, 0)
-link(bl_col, "", bl_base, "A")
-link(const(barrier_light, 0.3, -500, 80), "", bl_base, "B")
+bl_uv = node(barrier_light, unreal.MaterialExpressionTextureCoordinate, -1000, 0, coordinate_index=0)
+bl_uv1 = node(barrier_light, unreal.MaterialExpressionTextureCoordinate, -1000, 100, coordinate_index=1)
+bl_col = cpd_param(barrier_light, "LightColor", 32, unreal.LinearColor(1.0, 0.32, 0.0, 1.0), -1000, 200)
+bl_second = cpd_param(barrier_light, "SideLineColor", 28, unreal.LinearColor(0.1, 0.12, 0.16, 1.0), -1000, 400)
+bl_base = custom(barrier_light, BARRIER_TRIM_COLOR_HLSL, unreal.CustomMaterialOutputType.CMOT_FLOAT3, ["UV", "L"], -600, 0, "TrimColor")
+link(bl_uv, "", bl_base, "UV")
+link(bl_col, "", bl_base, "L")
 MEL.connect_material_property(bl_base, "", MP.MP_BASE_COLOR)
-bl_glow = node(barrier_light, unreal.MaterialExpressionMultiply, -300, 150)
-link(bl_col, "", bl_glow, "A")
-link(const(barrier_light, 8.0, -500, 220), "", bl_glow, "B")
+bl_surf = custom(barrier_light, BARRIER_TRIM_SURFACE_HLSL, unreal.CustomMaterialOutputType.CMOT_FLOAT2, ["UV"], -600, 200, "TrimSurface")
+link(bl_uv, "", bl_surf, "UV")
+bl_rough = node(barrier_light, unreal.MaterialExpressionComponentMask, -300, 200, r=True, g=False, b=False, a=False)
+link(bl_surf, "", bl_rough, "")
+bl_metal = node(barrier_light, unreal.MaterialExpressionComponentMask, -300, 300, r=False, g=True, b=False, a=False)
+link(bl_surf, "", bl_metal, "")
+MEL.connect_material_property(bl_rough, "", MP.MP_ROUGHNESS)
+MEL.connect_material_property(bl_metal, "", MP.MP_METALLIC)
+bl_glow = custom(barrier_light, BARRIER_TRIM_GLOW_HLSL, unreal.CustomMaterialOutputType.CMOT_FLOAT3, ["UV", "P", "L", "S", "N", "C"], -600, 500, "TrimGlow")
+link(bl_uv, "", bl_glow, "UV")
+link(bl_uv1, "", bl_glow, "P")
+link(bl_col, "", bl_glow, "L")
+link(bl_second, "", bl_glow, "S")
+link(node(barrier_light, unreal.MaterialExpressionVertexNormalWS, -1000, 600), "", bl_glow, "N")
+link(node(barrier_light, unreal.MaterialExpressionCameraVectorWS, -1000, 700), "", bl_glow, "C")
 MEL.connect_material_property(bl_glow, "", MP.MP_EMISSIVE_COLOR)
-MEL.connect_material_property(const(barrier_light, 0.3, -300, 300), "", MP.MP_ROUGHNESS)
 holo_fade(barrier_light)
 finish(barrier_light)
 holo_instance(barrier_light)
@@ -1299,7 +1333,7 @@ link(bh, "", bh_a, "")
 MEL.connect_material_property(bh_rgb, "", MP.MP_EMISSIVE_COLOR)
 MEL.connect_material_property(bh_a, "", MP.MP_OPACITY)
 finish(barrier_holo)
-log("Boom barrier body, light and hologram arm")
+log("Boom barrier body, trim (lights, lens, vent) and hologram arm")
 
 # --- Lane markings (arrows, numbers): flat paint in the road's line colour -----------------------
 # Plain: matte paint in the primary colour (the dashed middle lines' colour), like the asphalt's lines.
@@ -1637,9 +1671,9 @@ ASSIGN = {
     "Build_WalkingPath_2m": ROAD_SLAB_LOOKS,
     "Build_WalkingPath_4m": ROAD_SLAB_LOOKS,
     "Build_SignGantry": {"m_main_material": steel},
-    "Build_Tunnel": {"m_shell_material": pavers},
+    "Build_Tunnel": {"m_shell_material": pavers},  # the walking path's concrete blocks, turned 90 degrees (UV1 in code)
     "Build_BoomBarrier": {"m_post_material": post_mat or steel, "m_body_material": barrier_body,
-                          "m_light_material": barrier_light, "m_holo_material": barrier_holo},  # the walking path's concrete blocks, turned 90 degrees (UV1 in code)
+                          "m_light_material": barrier_light, "m_holo_material": barrier_holo},
     "Build_LaneArrow": MARKING_LOOKS,
     "Build_LaneNumber": MARKING_LOOKS,
     "Build_LaneVehicle": VEHICLE_MARKING_LOOKS,

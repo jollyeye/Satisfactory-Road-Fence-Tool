@@ -830,21 +830,24 @@ def sign_gantry(sc):
 
 
 def boom_barrier(sc):
-    """A straight road with a boom barrier: an orange post with a steel plate and cap and an orange light band, the red
-    and white hologram arm across the road."""
-    road(sc, 16, 2, length=18.0, bend=0.0)
-    STEEL = np.array([170, 174, 180.0]); RED = np.array([235, 50, 44.0]); W = np.array([250, 236, 236.0])
-    GLOW = np.array([255, 150, 40.0])
-    x = 9.0; yp = 7.6
-    box(sc, (x, yp, 0.05), 0.95, 0.95, 0.05, STEEL, layer=1)         # base plate
-    box(sc, (x, yp, 1.05), 0.66, 0.66, 0.95, ORANGE, layer=1)        # body
-    box(sc, (x, yp, 2.08), 0.68, 0.68, 0.08, GLOW, layer=1)          # light band
-    box(sc, (x, yp, 2.28), 0.72, 0.72, 0.12, STEEL, layer=1)         # cap
-    box(sc, (x, yp - 0.8, 1.75), 0.3, 0.16, 0.36, STEEL, layer=1)    # hinge block
-    n = 9; y1 = -7.2; y0 = yp - 0.96; step = (y0 - y1) / n
-    for k in range(n):
-        yc = y0 - step * (k + 0.5)
-        box(sc, (x, yc, 1.75), 0.1, step / 2.0, 0.18, RED if k % 2 == 0 else W, layer=1)
+    """A straight road with a boom barrier: the painted post with its lens, light ring and vent, the red and white
+    hologram arm across the road. The post is the mod's own mesh (barrier_post.npy: triangles in mm, then the part)."""
+    import os
+    road(sc, 16, 2, length=10.0, bend=0.0)
+    RED = np.array([235, 50, 44.0]); W = np.array([250, 236, 236.0])
+    PARTS = {0: (176, 180, 186), 1: tuple(ORANGE), 2: (62, 65, 72), 14: (120, 125, 134), 11: (26, 27, 30), 3: (255, 150, 40), 13: (150, 190, 235)}
+    x = 5.0; yp = 6.9; k = 0.0056   # units per mm (drawn larger than life, like the arm)
+    tris = np.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), "barrier_post.npy")).astype(float)
+    for t in tris:
+        p = t[:9].reshape(3, 3) * k
+        q = [(x - a[0], yp - a[1], a[2]) for a in p]   # turned round: the arm goes to -y
+        part = int(t[9])
+        sc.face(q, np.array(PARTS[part], float), layer=1, shade=part not in (3, 13))
+    n = 9; y1 = -7.2; y0 = yp - 320 * k; step = (y0 - y1) / n; z = 880 * k
+    for i in range(n):
+        yc = y0 - step * (i + 0.5)
+        box(sc, (x, yc, z), 0.18, step / 2.0, 0.34, RED if i % 2 == 0 else W, layer=0.5)
+
 
 def tunnel_icon(sc):
     """A straight road under a rounded concrete arch (the Tunnel Arch), the road running out of both ends."""

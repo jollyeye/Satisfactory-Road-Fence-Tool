@@ -51,7 +51,7 @@ static int hit(V o,V d,float*tm,float*bu,float*bv,int shadow){
 static inline float rnd(uint32_t*s){*s^=*s<<13;*s^=*s>>17;*s^=*s<<5;return (*s>>8)*(1.f/16777216.f);}
 static float h3(int x,int y,int z){uint32_t h=x*374761393u+y*668265263u+z*2147483647u;h=(h^(h>>13))*1274126177u;return ((h^(h>>16))&0xffff)/65535.f;}
 static float noise(V p){int X=floorf(p.x),Y=floorf(p.y),Z=floorf(p.z);float fx=p.x-X,fy=p.y-Y,fz=p.z-Z;fx=fx*fx*(3-2*fx);fy=fy*fy*(3-2*fy);fz=fz*fz*(3-2*fz);float r=0;for(int i=0;i<8;i++)r+=h3(X+(i&1),Y+(i>>1&1),Z+(i>>2))*((i&1)?fx:1-fx)*((i>>1&1)?fy:1-fy)*((i>>2)?fz:1-fz);return r;}
-static V SUN;static V LC;
+static V SUN;static V LC,LN,PC={.91f,.32f,.06f};
 static V sky(V d){float z=fmaxf(d.z,0);float t=powf(1-z,3.f);V c=add(mul(v(.16f,.30f,.58f),1-t),mul(v(.78f,.80f,.80f),t));
   float s=fmaxf(dot(d,SUN),0);c=add(c,mul(v(1.f,.75f,.45f),.6f*powf(s,24)));
   if(d.z<0){c=v(.23f,.24f,.22f);}
@@ -66,7 +66,7 @@ static M shade(int m,V p,float u,float w){M o;memset(&o,0,sizeof o);o.a=1;o.roug
   float n1=noise(mul(p,.12f)),n2=noise(mul(p,.9f)),n3=noise(mul(p,4.f));
   switch(m){
   case 0:o.al=mul(v(.60f,.62f,.63f),.85f+.2f*n1);o.metal=1;o.rough=.27f+.14f*n2;break;               // steel
-  case 1:o.al=mul(v(.91f,.32f,.06f),.90f+.12f*n1);o.rough=.35f;o.coat=1;break;                        // primary paint
+  case 1:o.al=mul(PC,.90f+.12f*n1);o.rough=.35f;o.coat=1;break;                        // primary paint
   case 2:o.al=mul(v(.050f,.053f,.060f),.85f+.3f*n1);o.rough=.42f+.1f*n2;o.coat=.6f;break;              // dark paint
   case 3:o.em=mul(LC,1.f);o.al=v(0,0,0);break;                                                           // status light
   case 4:{float s=u-floorf(u);float red=s<.5f?1:0;float e=fminf(w,1-w);float g=e<.1f?1.f:0.f;V c=red?v(1.f,.035f,.02f):v(.92f,.93f,1.f);o.em=mul(c,red?(3.6f+4.f*g):(1.9f+2.2f*g));o.a=.50f+.25f*g;break;}
@@ -92,8 +92,8 @@ static V trace(V o,V d,uint32_t*s,V*AL,V*NO,float*DE){V L=v(0,0,0),th=v(1,1,1);i
     if((int)q->mat==3){if(first){*AL=v(1,1,1);*NO=n;*DE=t;}L=add(L,had(th,mul(m.em,spec?3.6f:3.f)));break;}
     if(first&&t>900){float fg=1-expf(-(t-900)/9000.f);L=add(L,mul(v(.62f,.68f,.74f),fg));th=mul(th,1-fg);}
     if((int)q->mat==13&&spec){float ci=-dot(n,d),et=1/1.5f,k2=1-et*et*(1-ci*ci);V rf=norm(add(mul(d,et),mul(n,et*ci-sqrtf(k2))));float sx=rf.x<0?1:-1;float dep=5.5f;float tt=dep/fmaxf(fabsf(rf.x),.2f);float ly=p.y+rf.y*tt-7,lz=p.z+rf.z*tt-88;float r=sqrtf(ly*ly+lz*lz);
-      V hot=add(mul(LC,.55f),v(.55f,.42f,.22f));V e=add(mul(hot,7.f*expf(-r*r/.9f)),add(mul(LC,3.2f*expf(-r*r/5.f)),mul(LC,.24f*expf(-r*r/24.f))));
-      float rg=0;const float R0[4]={3.3f,4.7f,6.0f,7.2f};for(int i=0;i<4;i++){float dd=(r-R0[i])/.13f;rg+=expf(-dd*dd)*(.5f-.09f*i);}e=add(e,mul(add(mul(LC,.8f),v(.05f,.05f,.06f)),rg*.8f));if(r>8.2f)e=v(0,0,0);L=add(L,had(th,mul(e,1-(.04f+.96f*powf(1-fmaxf(ci,0),5)))));(void)sx;}
+      V hot=add(mul(LN,.55f),v(.55f,.42f,.22f));V e=add(mul(hot,7.f*expf(-r*r/.9f)),add(mul(LN,3.2f*expf(-r*r/5.f)),mul(LN,.24f*expf(-r*r/24.f))));
+      float rg=0;const float R0[4]={3.3f,4.7f,6.0f,7.2f};for(int i=0;i<4;i++){float dd=(r-R0[i])/.13f;rg+=expf(-dd*dd)*(.5f-.09f*i);}e=add(e,mul(add(mul(LN,.8f),v(.05f,.05f,.06f)),rg*.8f));if(r>8.2f)e=v(0,0,0);L=add(L,had(th,mul(e,1-(.04f+.96f*powf(1-fmaxf(ci,0),5)))));(void)sx;}
     if(first){*NO=n;*DE=t;*AL=m.metal>0?v(1,1,1):add(m.al,v(.04f,.04f,.04f));first=0;}
     p=add(p,mul(ng,2e-2f));float c=fminf(fmaxf(-dot(n,d),0),1);float fr=.04f+.96f*powf(1-c,5);
     float ps=m.metal>0?1:(m.coat>0?fr*m.coat:fr*(1-m.rough)*.7f);
@@ -121,7 +121,7 @@ static void denoise(void){int n=W*H;float*a=malloc(n*12),*b=malloc(n*12),*va=mal
   for(int i=0;i<n;i++){float*o=out+i*11;for(int k=0;k<3;k++)o[k]=a[i*3+k]*fmaxf(o[3+k],.02f);}}
 int main(int c,char**g){FILE*f=fopen(g[1],"rb");fseek(f,0,2);nt=ftell(f)/sizeof(T);rewind(f);tr=malloc(nt*sizeof(T));if(fread(tr,sizeof(T),nt,f)!=nt)return 1;fclose(f);
   W=atoi(g[3]);H=atoi(g[4]);SPP=atoi(g[5]);C=v(atof(g[6]),atof(g[7]),atof(g[8]));V t=v(atof(g[9]),atof(g[10]),atof(g[11]));TF=tanf(atof(g[12])*.0087266f);LC=v(atof(g[13]),atof(g[14]),atof(g[15]));NTH=2;
-  SUN=norm(v(atof(g[16]),atof(g[17]),atof(g[18])));F=norm(sub(t,C));R=norm(cross(F,v(0,0,1)));U=cross(R,F);
+  LN=c>19?v(atof(g[19]),atof(g[20]),atof(g[21])):LC;if(c>22)PC=v(atof(g[22]),atof(g[23]),atof(g[24]));SUN=norm(v(atof(g[16]),atof(g[17]),atof(g[18])));F=norm(sub(t,C));R=norm(cross(F,v(0,0,1)));U=cross(R,F);
   ix=malloc(nt*4);cen=malloc(nt*sizeof(V));nd=malloc(2*nt*sizeof(N));for(int i=0;i<nt;i++){ix[i]=i;cen[i]=mul(add(add(tr[i].p[0],tr[i].p[1]),tr[i].p[2]),1/3.f);}build(0,nt);
   out=malloc((size_t)W*H*44);pthread_t th[8];for(int i=0;i<NTH;i++)pthread_create(&th[i],0,work,0);for(int i=0;i<NTH;i++)pthread_join(th[i],0);denoise();
   f=fopen(g[2],"wb");for(int i=0;i<W*H;i++)fwrite(out+i*11,4,3,f);fclose(f);fprintf(stderr,"%d tris\n",nt);return 0;}
