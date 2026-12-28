@@ -4,6 +4,7 @@
 #include "Signs/RMIconLibraryTools.h"
 #include "RMSound.h"
 #include "Lights/RMLampReach.h"
+#include "Snapping/RMVehicleTilt.h"
 #include "LanePaint/RMLanePaint.h"
 #include "Snapping/RMVanillaSnapping.h"
 #include "Customization/RMRoadLinePaint.h"
@@ -90,6 +91,9 @@ void FRoadMakerModule::StartupModule()
 
 	// Poles, street lights, railways and vehicle paths snapping to roads.
 	RMVanillaSnapping::InstallHooks();
+
+	// Vehicle holograms along the road's slope (issue #40).
+	RMVehicleTilt::InstallHooks();
 
 	// Road Lines tab in the customizer.
 	RMRoadLinePaint::InstallHooks();

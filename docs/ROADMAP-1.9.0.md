@@ -29,5 +29,13 @@ Automated Machines hooks are unchanged. Previews: `docs/concepts/boom-barrier/`.
 - To test: old and new barriers show the new post; painting changes shells and lens; the three modes' lights; the switches at
   40 m and 100 m; the placement hologram; a barrier in a blueprint; the icon.
 
+## Vehicles lie along the road's slope (issue #40, written 2026-12-28, to build and test)
+andrewfenn (1.8.2, dedicated server): on a steep road a vehicle isn't built and its hologram stays. Single player builds
+it, but the hologram isn't aligned with the road (user, 2026-12-28). Guess, not proven: the vehicle would start partly
+inside the road and the server refuses it. `RMVehicleTilt`: on our roads, intersections, fills and markings the hologram
+is turned about the aimed point to the surface, heading kept; not when placed on a vehicle path. `RM.VehicleTilt 0` = off.
+- To test: every vehicle on a steep road uphill, downhill and sideways; the wheel still turns it; on a level road, a
+  vehicle path and vanilla ramps as before; then on a server.
+
 ## Stair path (asked 2026-12-24, not started)
 Noted as "stair path" only; the design is still to be decided with the user before building.
