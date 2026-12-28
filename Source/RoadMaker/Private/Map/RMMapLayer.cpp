@@ -261,7 +261,7 @@ namespace RMMapLayer
 		{
 			uint32 Key = HashCombine(GetTypeHash(Road->GetActorLocation()), GetTypeHash(Road->GetActorRotation().Yaw));
 			Key = HashCombine(Key, Road->GetWidthInFoundations() * 131u + Road->GetLook() + (Road->GetMarkings().bEdgeLines ? 7u : 0u)
-				+ Road->GetMarkings().Lanes * 1009u + (Road->GetMarkings().bContinuous ? 13u : 0u));
+				+ Road->GetMarkings().Lanes * 1009u + (Road->GetMarkings().bContinuous ? 13u : 0u) + (Road->HasStairs() ? 29u : 0u));
 			Key = HashCombine(Key, MapColourKey(Road));
 			for (const FRMSplinePoint& P : Road->GetSplinePoints())
 			{
@@ -329,7 +329,12 @@ namespace RMMapLayer
 			FColor FillC, EdgeC;
 			MapPieceColours(Road, FillC, EdgeC);
 			const uint8 Style = MapStyleOf(FillC, EdgeC, MapDividerColour(Road));
-			const FRMMarkings Marks = Road->LimitMarkings(Road->GetMarkings());
+			FRMMarkings Marks = Road->LimitMarkings(Road->GetMarkings());
+			if (Road->HasStairs())
+			{
+				Marks.Lanes = 1; // no lines on stairs
+				Marks.bEdgeLines = false;
+			}
 			uint8 Flags = (Marks.bEdgeLines ? 1 : 0) | (Marks.bContinuous ? 2 : 0) | (uint8(FMath::Min<int32>(Marks.Lanes, 7)) << 2);
 			Flags |= Road->IsWalkingPath() ? 32 : 0;
 			Flags |= Road->GetRoadWidth() >= 1599.f ? 64 : 0; // two foundations wide or more

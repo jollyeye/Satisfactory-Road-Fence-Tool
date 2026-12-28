@@ -77,6 +77,11 @@ namespace
 		{
 			return nullptr;
 		}
+		const ARMBuildableRoad* AsRoad = Cast<ARMBuildableRoad>(Piece);
+		if (AsRoad && AsRoad->HasStairs())
+		{
+			return nullptr; // stairs are always concrete
+		}
 		return Piece->IsHidden() || Piece->GetIsDismantled() || Piece->IsActorBeingDestroyed() ? nullptr : Piece;
 	}
 

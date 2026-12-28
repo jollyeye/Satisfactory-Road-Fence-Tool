@@ -373,6 +373,7 @@ RMRoadCutHologram = native_class("RMRoadCutHologram")
 RMRoadAdjustHologram = native_class("RMRoadAdjustHologram")
 RMRoadSmoothHologram = native_class("RMRoadSmoothHologram")
 RMRoadSlopeHologram = native_class("RMRoadSlopeHologram")
+RMRoadStairsHologram = native_class("RMRoadStairsHologram")
 RMRoadMergeHologram = native_class("RMRoadMergeHologram")
 RMRoadJoinHologram = native_class("RMRoadJoinHologram")
 RMFenceJoinHologram = native_class("RMFenceJoinHologram")
@@ -562,6 +563,19 @@ setp(cdo(holo_slopes), bm_slope_straight.generated_class(), "m_build_mode_slope_
 setp(cdo(holo_slopes), bm_slope_arch.generated_class(), "m_build_mode_slope_arch", "mBuildModeSlopeArch")
 setp(cdo(holo_slopes), bm_slope_bridge.generated_class(), "m_build_mode_slope_bridge", "mBuildModeSlopeBridge")
 finish(holo_slopes)
+# Stairs build modes (1.9.0).
+bm_stairs_connect = make_bp("Holograms", "BM_StairsConnect", BuildModeDescriptor)
+setp(cdo(bm_stairs_connect), text("Connect two ends", "BuildMode.StairsConnect"), "m_display_name", "mDisplayName")
+setp(cdo(bm_stairs_connect), text("Click a free road end (orange circle), then the end of another road as wide as the first: stairs join the two, up to 45 degrees.", "BuildMode.StairsConnect.Desc"), "m_description", "mDescription")
+finish(bm_stairs_connect)
+bm_stairs_convert = make_bp("Holograms", "BM_StairsConvert", BuildModeDescriptor)
+setp(cdo(bm_stairs_convert), text("Convert a road", "BuildMode.StairsConvert"), "m_display_name", "mDisplayName")
+setp(cdo(bm_stairs_convert), text("Aim at a sloped road or walking path and click: it becomes stairs along the same course. On stairs: turns them back into a road.", "BuildMode.StairsConvert.Desc"), "m_description", "mDescription")
+finish(bm_stairs_convert)
+holo_stairs = make_bp("Holograms", "Holo_RoadStairs", RMRoadStairsHologram)
+setp(cdo(holo_stairs), bm_stairs_connect.generated_class(), "m_build_mode_stairs_connect", "mBuildModeStairsConnect")
+setp(cdo(holo_stairs), bm_stairs_convert.generated_class(), "m_build_mode_stairs_convert", "mBuildModeStairsConvert")
+finish(holo_stairs)
 
 holo_gantry = make_bp("Holograms", "Holo_SignGantry", RMGantryHologram)
 finish(holo_gantry)
@@ -698,7 +712,7 @@ if VehiclePathSubCat:
     lane_marking_subcat = None
 # Road Tools entries and their section.
 MARKING_TOOLS = ("LaneArrow", "LaneNumber", "LaneVehicle", "LaneText")  # painted from the customizer (Road Lines), not in the build menu
-ROAD_TOOLS_MENU = {"RoadCut": "road", "RoadJoin": "road", "RoadSplit": "road", "RoadMerge": "road", "RoadAdjust": "road", "RoadSmooth": "road", "RoadSlopes": "road", "FenceCut": "fence", "FenceJoin": "fence"}
+ROAD_TOOLS_MENU = {"RoadCut": "road", "RoadJoin": "road", "RoadSplit": "road", "RoadMerge": "road", "RoadAdjust": "road", "RoadSmooth": "road", "RoadSlopes": "road", "RoadStairs": "road", "FenceCut": "fence", "FenceJoin": "fence"}
 
 base_building = None
 for sname in ("Schematic_1-1", "Schematic_1-2", "Schematic_1-3"):
@@ -738,6 +752,8 @@ TOOLS = [
     ("RoadSmooth", RMBuildableRoadTool, holo_smooth, "Smooth Joint", "Rounds the corner where two roads meet. Orange circles mark the joints of two road ends near you. Click one, then aim away from it: both roads are cut back by the same distance (shown on screen, in metres) and a new curve joins them, meeting both flush. The roads and the curve show as holograms; click again to build it. The curve takes the first road's width, lines, material and paint. Works on bends that are already smooth too, to widen them. Where three or more roads meet at one point, it makes an intersection instead: every road is cut back by the distance you set and joined by curved curbs. Not at existing intersections. Free.",
      {}, [], road_icons, {}),
     ("RoadSlopes", RMBuildableRoadTool, holo_slopes, "Side Slopes", "Banks a raised road, walking path or intersection down to the terrain (cement blocks, solid). Build modes: Normal slope (1 : 1.5, 34 degrees, down to 8 m), Steep slope (1 : 0.75, 53 degrees, down to 16 m) Straight wall (straight down to the ground, up to 100 m) , Single arch bridge (roads only, both sides: one flat arch end to end) and Arch bridge on pillars (flat arches between pillars down to the terrain). Roads: aim at the side you want, the cyan cage shows its bank; click to add it (each side on its own, other roads are ignored). Intersections: curb by curb. Hold the snap key for both sides / all curbs. None where the ground is level with the edge; not possible where the ground is further below than the mode allows (red lines). Aim at a bank of the build mode's kind (red cage) and click to remove it; a bank of another kind is changed to it. Off on new pieces; cut, adjusted and copied roads keep them and are measured again. Free.",
+     {}, [], road_icons, {}),
+    ("RoadStairs", RMBuildableRoadTool, holo_stairs, "Stairs", "Concrete stairs for roads and walking paths, about 6 steps per metre of height. Two build modes. Connect two ends: orange circles mark the free road ends near you; click one, then the end of another road as wide as the first, and stairs join the two along the curve a road would take (up to 45 degrees). Click the picked end again to drop it. Convert a road: aim at a sloped road or walking path, the cyan lines show its steps; click to turn it into stairs. Aim at stairs (red lines) and click to turn them back into the road they were. The road tools, fences and side slopes work on stairs. Free.",
      {}, [], road_icons, {}),
     ("FenceCut", RMBuildableRoadTool, holo_fence_cut, "Cut Fence", "Aim at a road fence or fence wall: the orange outline shows where it is cut. Click to split it there into two that keep its course, side, material and paint. Hold the snap key near a road end (for example where the road was cut) to snap the cut in line with it. Nothing else is cut. Free.",
      {}, [], fence_icons, {}),
@@ -807,7 +823,7 @@ TOOLS = [
      {}, [], road_icons, {"m_top_material": mat_asphalt, "m_body_material": mat_concrete}),
 ]
 
-MENU_ORDER = {"RoadCut": 1, "RoadJoin": 2, "RoadSplit": 3, "RoadMerge": 4, "RoadAdjust": 5, "RoadSmooth": 6, "RoadSlopes": 7, "FenceCut": 3, "FenceJoin": 4, "Road_1x": 1, "Road_2x": 2, "Road_3x": 3, "Road_4x": 4, "RoadIntersection": 5, "RoadFill": 5.2, "WalkingPath_2m": 5.5, "WalkingPath_4m": 5.6,
+MENU_ORDER = {"RoadCut": 1, "RoadJoin": 2, "RoadSplit": 3, "RoadMerge": 4, "RoadAdjust": 5, "RoadSmooth": 6, "RoadSlopes": 7, "RoadStairs": 8, "FenceCut": 3, "FenceJoin": 4, "Road_1x": 1, "Road_2x": 2, "Road_3x": 3, "Road_4x": 4, "RoadIntersection": 5, "RoadFill": 5.2, "WalkingPath_2m": 5.5, "WalkingPath_4m": 5.6,
               "Fence_GuardRail": 6, "Fence_Jersey": 7, "Fence_Grid": 8, "SignGantry": 9, "Tunnel": 10, "BoomBarrier": 11, "CurvedBeam_Painted": 100, "CurvedBeam_Steel": 101, "CurvedBeam_Cross": 102, "CurvedBeam_Metal": 103, "CurvedBeam_Concrete": 104, "CurvedBeam_Cable": 105, "CurvedBeam_CableCluster": 106, "CurvedBeam_Shelf": 107,
               "LaneArrow": 1, "LaneNumber": 2, "LaneVehicle": 3, "LaneText": 4, "Fence_GridTall": 1, "FenceWall_Concrete": 2, "FenceWall_Ficsit": 3, "FenceWall_Steel": 4, "FenceWall_Sign": 5,
               "FenceWall_ConcreteLow": 6, "FenceWall_FicsitLow": 7, "FenceWall_SteelLow": 8, "FenceWall_SignLow": 9}

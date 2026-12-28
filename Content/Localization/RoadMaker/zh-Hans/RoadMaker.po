@@ -1714,3 +1714,105 @@ msgstr ""
 msgctxt "RoadMakerAssets,Menu.CurvedBeams"
 msgid "Curved Beams"
 msgstr ""
+
+#. Key:	StairsPickFirstHint
+#: Source/RoadMaker/Private/Holograms/RMRoadStairsHologram.cpp
+msgctxt "RoadMaker,StairsPickFirstHint"
+msgid "Stairs: click a free road end (orange circle)"
+msgstr ""
+
+#. Key:	StairsDropHint
+#: Source/RoadMaker/Private/Holograms/RMRoadStairsHologram.cpp
+msgctxt "RoadMaker,StairsDropHint"
+msgid "Stairs: click the picked end again to drop it"
+msgstr ""
+
+#. Key:	StairsPickSecondHint
+#: Source/RoadMaker/Private/Holograms/RMRoadStairsHologram.cpp
+msgctxt "RoadMaker,StairsPickSecondHint"
+msgid "Stairs: click the end of another road, as wide as the first"
+msgstr ""
+
+#. Key:	StairsConnectHint
+#: Source/RoadMaker/Private/Holograms/RMRoadStairsHologram.cpp
+msgctxt "RoadMaker,StairsConnectHint"
+msgid "Stairs: {0} steps, {1} degrees at the steepest (click to build)"
+msgstr ""
+
+#. Key:	StairsAimHint
+#: Source/RoadMaker/Private/Holograms/RMRoadStairsHologram.cpp
+msgctxt "RoadMaker,StairsAimHint"
+msgid "Stairs: aim at a sloped road or walking path"
+msgstr ""
+
+#. Key:	StairsBackHint
+#: Source/RoadMaker/Private/Holograms/RMRoadStairsHologram.cpp
+msgctxt "RoadMaker,StairsBackHint"
+msgid "Stairs: click to turn these stairs back into a road"
+msgstr ""
+
+#. Key:	StairsLevelHint
+#: Source/RoadMaker/Private/Holograms/RMRoadStairsHologram.cpp
+msgctxt "RoadMaker,StairsLevelHint"
+msgid "Stairs: this road is level, there is nothing to step"
+msgstr ""
+
+#. Key:	StairsConvertHint
+#: Source/RoadMaker/Private/Holograms/RMRoadStairsHologram.cpp
+msgctxt "RoadMaker,StairsConvertHint"
+msgid "Stairs: click to turn this road into stairs ({0} steps)"
+msgstr ""
+
+#. Key:	StairsLevel
+#: Source/RoadMaker/Public/Holograms/RMDisqualifiers.h
+msgctxt "RoadMaker,StairsLevel"
+msgid "The road is level: nothing to step"
+msgstr ""
+
+#. Key:	StairsTooSteep
+#: Source/RoadMaker/Public/Holograms/RMDisqualifiers.h
+msgctxt "RoadMaker,StairsTooSteep"
+msgid "Too steep for stairs (45 degrees at most)"
+msgstr ""
+
+#. Key:	StairsRiders
+#: Source/RoadMaker/Public/Holograms/RMDisqualifiers.h
+msgctxt "RoadMaker,StairsRiders"
+msgid "Remove the train tracks and lane markings on the road first"
+msgstr ""
+
+#. Key:	RoadStairs.Name
+#: Content/Text/ST_RoadMaker.uasset
+msgctxt "RoadMakerAssets,RoadStairs.Name"
+msgid "Stairs"
+msgstr ""
+
+#. Key:	RoadStairs.Desc
+#: Content/Text/ST_RoadMaker.uasset
+msgctxt "RoadMakerAssets,RoadStairs.Desc"
+msgid "Concrete stairs for roads and walking paths, about 6 steps per metre of height. Two build modes. Connect two ends: orange circles mark the free road ends near you; click one, then the end of another road as wide as the first, and stairs join the two along the curve a road would take (up to 45 degrees). Click the picked end again to drop it. Convert a road: aim at a sloped road or walking path, the cyan lines show its steps; click to turn it into stairs. Aim at stairs (red lines) and click to turn them back into the road they were. The road tools, fences and side slopes work on stairs. Free."
+msgstr ""
+
+#. Key:	BuildMode.StairsConnect
+#: Content/Text/ST_RoadMaker.uasset
+msgctxt "RoadMakerAssets,BuildMode.StairsConnect"
+msgid "Connect two ends"
+msgstr ""
+
+#. Key:	BuildMode.StairsConnect.Desc
+#: Content/Text/ST_RoadMaker.uasset
+msgctxt "RoadMakerAssets,BuildMode.StairsConnect.Desc"
+msgid "Click a free road end (orange circle), then the end of another road as wide as the first: stairs join the two, up to 45 degrees."
+msgstr ""
+
+#. Key:	BuildMode.StairsConvert
+#: Content/Text/ST_RoadMaker.uasset
+msgctxt "RoadMakerAssets,BuildMode.StairsConvert"
+msgid "Convert a road"
+msgstr ""
+
+#. Key:	BuildMode.StairsConvert.Desc
+#: Content/Text/ST_RoadMaker.uasset
+msgctxt "RoadMakerAssets,BuildMode.StairsConvert.Desc"
+msgid "Aim at a sloped road or walking path and click: it becomes stairs along the same course. On stairs: turns them back into a road."
+msgstr ""

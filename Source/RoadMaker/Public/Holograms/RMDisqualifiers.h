@@ -310,3 +310,27 @@ class ROADMAKER_API URMCD_GantryNotAcross : public UFGConstructDisqualifier
 public:
 	URMCD_GantryNotAcross() { mDisqfualifyingText = NSLOCTEXT("RoadMaker", "GantryNotAcross", "Not straight across from the first column (3 to 60 m, at most 3 m higher or lower)"); }
 };
+
+UCLASS()
+class ROADMAKER_API URMCD_StairsLevel : public UFGConstructDisqualifier
+{
+	GENERATED_BODY()
+public:
+	URMCD_StairsLevel() { mDisqfualifyingText = NSLOCTEXT("RoadMaker", "StairsLevel", "The road is level: nothing to step"); }
+};
+
+UCLASS()
+class ROADMAKER_API URMCD_StairsTooSteep : public UFGConstructDisqualifier
+{
+	GENERATED_BODY()
+public:
+	URMCD_StairsTooSteep() { mDisqfualifyingText = NSLOCTEXT("RoadMaker", "StairsTooSteep", "Too steep for stairs (45 degrees at most)"); }
+};
+
+UCLASS()
+class ROADMAKER_API URMCD_StairsRiders : public UFGConstructDisqualifier
+{
+	GENERATED_BODY()
+public:
+	URMCD_StairsRiders() { mDisqfualifyingText = NSLOCTEXT("RoadMaker", "StairsRiders", "Remove the train tracks and lane markings on the road first"); }
+};

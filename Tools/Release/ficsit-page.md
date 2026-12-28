@@ -46,11 +46,17 @@ Roads, intersections and road fences unlock in the **Road Maker** milestone in T
 
 ![Smooth Joint: two straight roads meeting at a corner, the curve previewed with the cut-back marks, and the rounded result; Side Slopes: a raised road, and the same road with a cement-block bank down to the terrain](https://raw.githubusercontent.com/jollyeye/Satisfactory-Road-Fence-Tool/main/docs/screenshots/smooth-joint-side-slopes.jpg)
 
-- **Edit road:** **Cut Road** (optionally cutting its fences too), **Join Road** (two roads end to end into one, when they lie on one smooth curve), **Split Road** (lengthwise, in 8 m steps), **Merge Road** (two roads side by side into one wider road, up to 4 wide), **Adjust Joint** and **Smooth Joint** (below) and **Side Slopes** (below).
+- **Edit road:** **Cut Road** (optionally cutting its fences too), **Join Road** (two roads end to end into one, when they lie on one smooth curve), **Split Road** (lengthwise, in 8 m steps), **Merge Road** (two roads side by side into one wider road, up to 4 wide), **Adjust Joint** and **Smooth Joint** (below), **Side Slopes** (below) and **Stairs** (below).
 - **Adjust Joint:** grab where two roads meet (or a free end) and move it; lane markings move along. Straight roads stay straight (they swing around their far end), a curved road meets a straight one flush, two curved roads meet in the joint's direction (the mouse wheel turns it). The joint moves at its own height; hold H and nudge up or down to change it. Where three or more roads end at one point, all of them move with it (curved ones arrive level). Long roads (joined, long curves) may stay up to 1 km long.
 - **Smooth Joint:** rounds the corner where two roads meet. Click the joint, drag away from it: both roads are cut back by the same distance (shown on screen) and a curve joins them flush, previewed in the roads' own look. Where three or more roads end at one point (Straight mode), it cuts them all back and joins them with an intersection. The workflow for clean corners: lay straight roads corner to corner, move the corners with Adjust Joint, round them with Smooth Joint.
 - **Edit fence:** **Cut Fence** and **Join Fence** (two fences of the same kind end to end, up to 1 km).
 - Lines, paint, markings, fences and paths are kept. A green outline shows what will be joined or merged.
+
+### Stairs — Road Maker › Edit road
+- Concrete stairs for roads and walking paths of any width, about 6 steps per metre of height, straight or along a curve. Free. Build modes:
+  - **Connect two ends**: click a free road end, then the end of another road as wide as the first: stairs join the two (up to 45°).
+  - **Convert a road**: click a sloped road or walking path to turn it into stairs; click stairs to turn them back.
+- They stay a road piece: cut them, split them, put fences or side slopes on them.
 
 ### Side Slopes — Road Maker › Edit road
 - Banks a raised road, walking path or intersection down to the terrain, so roads on fill look built into the landscape. Build modes:
@@ -157,6 +163,9 @@ Roads, intersections and road fences unlock in the **Road Maker** milestone in T
 - Source code: https://github.com/jollyeye/Satisfactory-Road-Fence-Tool
 
 ## Changelog for version 1.9.0
+
+**New**
+- **Stairs** (Edit road): concrete stairs between two road ends, or a sloped road or walking path turned into stairs (and back).
 
 **Changed**
 - **Boom Barrier: a new post.** Two painted shells round a dark core, light lines and rings that show the mode (green, orange, red), a vent, and a camera lens on both road sides that glows in the paint's secondary colour. Barriers already built get the new post too; the hologram arm and everything it does are unchanged.

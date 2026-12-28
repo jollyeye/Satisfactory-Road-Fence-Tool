@@ -726,6 +726,20 @@ def slopes_glyph(path):
     img.save(path)
 
 
+def stairs_glyph(path):
+    """Stairs icon: white flat glyph, a flight of steps seen from the side with a slab's underside."""
+    from PIL import Image as _I, ImageDraw as _D
+    n = 1024
+    img = _I.new("RGBA", (n, n), (0, 0, 0, 0))
+    d = _D.Draw(img)
+    steps, x0, y0, w, h = 5, 90, 850, 169, 134
+    top = [(x0, y0)]
+    for i in range(steps):
+        top += [(x0 + i * w, y0 - (i + 1) * h), (x0 + (i + 1) * w, y0 - (i + 1) * h)]
+    d.polygon(top + [(x0 + steps * w, y0 - (steps - 1) * h + 90), (x0 + w + 100, y0)], fill=(255, 255, 255, 255))
+    img.resize((512, 512), _I.LANCZOS).save(path)
+
+
 def fence_cut_glyph(path):
     """Cut Fence icon: white flat glyph, a brick wall split by a vertical cut line."""
     from PIL import Image as _I, ImageDraw as _D
@@ -915,6 +929,8 @@ if what == "smoothglyph":
     smooth_glyph(out); sys.exit(0)
 if what == "slopesglyph":
     slopes_glyph(out); sys.exit(0)
+if what == "stairsglyph":
+    stairs_glyph(out); sys.exit(0)
 if what == "fencecutglyph":
     fence_cut_glyph(out); sys.exit(0)
 if what == "fencejoinglyph":

@@ -146,11 +146,11 @@ bool RMRoadLinePaint::CanApplyTo(const AActor* Target)
 	{
 		// Markings go on roads only (not on walking paths).
 		const ARMBuildableRoad* Road = Cast<ARMBuildableRoad>(Target);
-		return Road && !Road->IsWalkingPath();
+		return Road && !Road->IsWalkingPath() && !Road->HasStairs();
 	}
-	if (Cast<ARMBuildableRoad>(Target))
+	if (const ARMBuildableRoad* AnyRoad = Cast<ARMBuildableRoad>(Target))
 	{
-		return IsAnyActive();
+		return IsAnyActive() && !AnyRoad->HasStairs(); // stairs have no lines
 	}
 	if (Cast<ARMBuildableIntersection>(Target))
 	{

@@ -87,6 +87,16 @@ public:
 	void SetPreviewMarkings(const TOptional<FRMMarkings>& Preview);
 	float GetRoadHeight() const { return mRoadHeight; }
 
+	/**
+	 * Stairs (1.9.0, the Stairs tool): the road drawn as concrete steps along its own course and heights (RMStairs), without
+	 * lines or look. Everything else stays a road (its look and lines come back when it is turned back).
+	 */
+	bool HasStairs() const { return mStairs; }
+	/** Server: turns the road into stairs, or back. */
+	void SetStairs(bool bStairs);
+	/** Server: new stairs along World (points), as wide as this road, with its paint; no side slopes. */
+	ARMBuildableRoad* SpawnStairs(const TArray<FRMSplinePoint>& World, int32 CostMultiplier) const;
+
 	// Cut Road: lines go to both pieces; tracks / paths on it are split too (refused if too short).
 	virtual bool CanCutAt(float Dist) const override;
 	virtual void GetCutSection(float& OutHalfWidth, float& OutBottom, float& OutTop) const override;
@@ -154,6 +164,8 @@ protected:
 	virtual void BeforeCutDismantle(float Dist) override;
 
 private:
+	/** Set while SpawnStairs copies this road's settings: the copy gets steps and no side slopes. */
+	mutable bool mSpawningStairs = false;
 	/** Set while this road is replaced by a cut, so dismantling it leaves its riders alone. */
 	bool mBeingCut = false;
 
@@ -331,6 +343,10 @@ protected:
 
 	UPROPERTY(SaveGame, ReplicatedUsing = OnRep_Markings)
 	FRMMarkings mMarkings;
+
+	/** Drawn as stairs (HasStairs). */
+	UPROPERTY(SaveGame, ReplicatedUsing = OnRep_Markings)
+	bool mStairs = false;
 
 	/** Side slopes on, and their measured samples per side (distance along, drop), cm. */
 	UPROPERTY(SaveGame, ReplicatedUsing = OnRep_Markings)

@@ -16,6 +16,7 @@
 #include "GameFramework/Pawn.h"
 #include "Engine/World.h"
 #include "RMPerf.h"
+#include "Buildables/RMStairs.h"
 #include "WheeledVehicles/FGVehicleSubsystem.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -81,10 +82,19 @@ void ARMBuildableRoad::RebuildMesh()
 	FRMMesh Top, Body;
 	TArray<bool> CoveredL, CoveredR;
 	SlopeCovered(Frames, CoveredL, CoveredR);
-	RMGeometry::BuildRoad(Frames, GetRoadWidth(), mRoadHeight, mUVScale, LimitMarkings(mPreviewMarkings.Get(mMarkings)), mEdgeLineInset, Top, Body,
-		!SlopeCapAt(0), !SlopeCapAt(1), GetShownLook() == 2, &CoveredL, &CoveredR);
 	UMaterialInterface* TopMat = LookMaterial(mLookTopMaterials, mTopMaterial);
 	UMaterialInterface* BodyMat = LookMaterial(mLookBodyMaterials, mBodyMaterial);
+	if (mStairs)
+	{
+		// Stairs (1.9.0): steps in the plain look's concrete, all of it.
+		RMStairs::Build(Frames, GetRoadWidth(), mRoadHeight, !SlopeCapAt(0), !SlopeCapAt(1), Top, Body);
+		TopMat = BodyMat = mBodyMaterial;
+	}
+	else
+	{
+		RMGeometry::BuildRoad(Frames, GetRoadWidth(), mRoadHeight, mUVScale, LimitMarkings(mPreviewMarkings.Get(mMarkings)), mEdgeLineInset, Top, Body,
+			!SlopeCapAt(0), !SlopeCapAt(1), GetShownLook() == 2, &CoveredL, &CoveredR);
+	}
 	ApplyNearSection(Top, 0, true, TopMat);
 	ApplyNearSection(Body, 1, true, BodyMat);
 	// Side slopes (1.6.0): the banks in the body's concrete, solid.
@@ -105,6 +115,17 @@ void ARMBuildableRoad::RebuildMesh()
 
 	// Far version: the same road sampled every 4 m instead of every 1 m.
 	ClearFarMesh();
+	// Stairs keep their steps in the far version (they would visibly turn into a ramp); a ramp only beyond 200 m.
+	mLOD2Distance = mStairs ? 20000.f : GetDefault<ARMBuildableRoad>(GetClass())->mLOD2Distance;
+	if (mStairs)
+	{
+		ApplyFarSection(Top, 0, TopMat);
+		ApplyFarSection(Body, 1, BodyMat);
+		if (!Slopes.IsEmpty())
+		{
+			ApplyFarSection(Slopes, 2, BodyMat);
+		}
+	}
 	TArray<FRMFrame> FarFrames;
 	GetLocalFrames(FarFrames, 400.f);
 	AddChunkBoundaries(FarFrames);
@@ -114,12 +135,28 @@ void ARMBuildableRoad::RebuildMesh()
 		TArray<bool> FarCoveredL, FarCoveredR;
 		SlopeCovered(FarFrames, FarCoveredL, FarCoveredR);
 		RMGeometry::BuildRoad(FarFrames, GetRoadWidth(), mRoadHeight, mUVScale, LimitMarkings(mPreviewMarkings.Get(mMarkings)), mEdgeLineInset, FarTop, FarBody,
-			!SlopeCapAt(0), !SlopeCapAt(1), GetShownLook() == 2, &FarCoveredL, &FarCoveredR);
-		ApplyFarSection(FarTop, 0, TopMat);
-		ApplyFarSection(FarBody, 1, BodyMat);
-		if (!Slopes.IsEmpty())
+			!SlopeCapAt(0), !SlopeCapAt(1), GetShownLook() == 2 && !mStairs, &FarCoveredL, &FarCoveredR);
+		if (mStairs)
 		{
-			ApplyFarSection(Slopes, 2, BodyMat);
+			for (FVector2D& UV : FarTop.MarkUV1)
+			{
+				UV.Y = 1.f; // the concrete without block joints
+			}
+			ApplyFar2Section(FarTop, 0, TopMat);
+			ApplyFar2Section(FarBody, 1, BodyMat);
+			if (!Slopes.IsEmpty())
+			{
+				ApplyFar2Section(Slopes, 2, BodyMat);
+			}
+		}
+		else
+		{
+			ApplyFarSection(FarTop, 0, TopMat);
+			ApplyFarSection(FarBody, 1, BodyMat);
+			if (!Slopes.IsEmpty())
+			{
+				ApplyFarSection(Slopes, 2, BodyMat);
+			}
 		}
 	}
 	ApplyMarkingColors(mCustomizationData);
@@ -150,6 +187,7 @@ void ARMBuildableRoad::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(ARMBuildableRoad, mMarkings);
+	DOREPLIFETIME(ARMBuildableRoad, mStairs);
 	DOREPLIFETIME(ARMBuildableRoad, mSideSlopes);
 	DOREPLIFETIME(ARMBuildableRoad, mSlopeSides);
 	DOREPLIFETIME(ARMBuildableRoad, mSlopeSteep);
@@ -201,6 +239,29 @@ void ARMBuildableRoad::SetMarkings(const FRMMarkings& InMarkings)
 		RebuildMesh();
 		ForceNetUpdate(); // issue #21: built roads are net dormant, clients only saw the new lines after rejoining
 	}
+}
+
+void ARMBuildableRoad::SetStairs(bool bStairs)
+{
+	if (!HasAuthority() || bStairs == mStairs)
+	{
+		return;
+	}
+	mStairs = bStairs;
+	if (HasActorBegunPlay())
+	{
+		RebuildMesh();
+		ForceNetUpdate(); // built roads are net dormant (issue #21)
+		RevalidateVehiclePathsSoon(this);
+	}
+}
+
+ARMBuildableRoad* ARMBuildableRoad::SpawnStairs(const TArray<FRMSplinePoint>& World, int32 CostMultiplier) const
+{
+	mSpawningStairs = true; // read by CopyCutSettingsTo, before the new piece begins play
+	ARMBuildableSpline* New = SpawnLike(GetClass(), GetBuiltWithRecipe(), World, CostMultiplier, ERMRevealFrom::Start);
+	mSpawningStairs = false;
+	return Cast<ARMBuildableRoad>(New);
 }
 
 void ARMBuildableRoad::GetLaneCentres(TArray<float>& OutOffsets, float& OutLaneWidth) const
@@ -661,6 +722,11 @@ void ARMBuildableRoad::CopyCutSettingsTo(ARMBuildableSpline* New) const
 	{
 		Road->SetMarkings(mMarkings);
 		Road->SetLook(mLook);
+		Road->mStairs = mStairs || mSpawningStairs;
+		if (mSpawningStairs)
+		{
+			return; // new stairs between two roads: no side slopes
+		}
 		Road->mSideSlopes = mSideSlopes; // measured for its own shape when it begins play
 		Road->mSlopeSides = mSlopeSides;
 		Road->mSlopeSteep = mSlopeSteep;
@@ -1436,7 +1502,7 @@ void ARMBuildableRoad::BuildSlopeMesh(const TArray<FVector2D>& Left, const TArra
 	const float RunR = SlopeRunFor(SideKinds.KindOf(1));
 	const float Total = Frames.Last().Dist;
 	// The road body's blocks carried on: rows counted down the bank from the edge, the same blocks along.
-	const RMGeometry::FRMSideUV Layout = RMGeometry::MakeSideUV(GetShownLook() == 2, Total);
+	const RMGeometry::FRMSideUV Layout = RMGeometry::MakeSideUV(GetShownLook() == 2 && !mStairs, Total);
 	RMGeometry::PadSideUV(Out);
 	const int32 OutFirst = Out.Vertices.Num();
 	const int32 OutFirstTriangle = Out.Triangles.Num();
