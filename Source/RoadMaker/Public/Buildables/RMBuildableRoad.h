@@ -92,6 +92,8 @@ public:
 	 * lines or look. Everything else stays a road (its look and lines come back when it is turned back).
 	 */
 	bool HasStairs() const { return mStairs; }
+	/** Stairs are walked on the road's even surface (sections 0 and 1, not drawn), not on their steps (3 and 4). */
+	virtual bool IsCollisionOnlySection(int32 Section) const override { return mStairs && Section < 2; }
 	/** Server: turns the road into stairs, or back. */
 	void SetStairs(bool bStairs);
 	/** Server: new stairs along World (points), as wide as this road, with its paint; no side slopes. */

@@ -53,7 +53,7 @@ Roads, intersections and road fences unlock in the **Road Maker** milestone in T
 - Lines, paint, markings, fences and paths are kept. A green outline shows what will be joined or merged.
 
 ### Stairs — Road Maker › Edit road
-- Concrete stairs for roads and walking paths of any width, about 6 steps per metre of height, straight or along a curve. Free. Build modes:
+- Concrete stairs for roads and walking paths of any width, with 50 cm steps like the stair foundations, straight or along a curve. Free. Build modes:
   - **Connect two ends**: click a free road end, then the end of another road as wide as the first: stairs join the two (up to 45°).
   - **Convert a road**: click a sloped road or walking path to turn it into stairs; click stairs to turn them back.
 - They stay a road piece: cut them, split them, put fences or side slopes on them.

@@ -146,6 +146,10 @@ void ARMBuildableProcedural::StartReveal()
 		UProceduralMeshComponent* Source = GetChunkMesh(C, 0);
 		for (int32 S = 0; Source && S < Source->GetNumSections(); ++S)
 		{
+			if (IsCollisionOnlySection(S))
+			{
+				continue;
+			}
 			const FProcMeshSection* Section = Source->GetProcMeshSection(S);
 			mRevealSections.Add(Section ? *Section : FProcMeshSection());
 			mRevealSources.Add(TPair<UProceduralMeshComponent*, int32>(Source, S));
@@ -286,7 +290,7 @@ void ARMBuildableProcedural::StepReveal()
 		RevealCut(mRevealSections[S], mRevealDist[S], AtFront, -1.f, Front, Out);
 		Apply(N + S, Out, Material);
 		// The glowing band just behind the front, on the top (section 0 of each chunk).
-		if (SourceSection == 0)
+		if (SourceSection == (IsCollisionOnlySection(0) ? 3 : 0)) // stairs: their steps
 		{
 			RevealCut(mRevealSections[S], mRevealDist[S], InBand, Front - RevealGlowWidth, Front, Glow, false, FVector(0.f, 0.f, 4.f), &GlowColor);
 		}
@@ -318,7 +322,7 @@ void ARMBuildableProcedural::EndReveal()
 		{
 			for (int32 S = 0; S < Source->GetNumSections(); ++S)
 			{
-				Source->SetMeshSectionVisible(S, true);
+				Source->SetMeshSectionVisible(S, !IsCollisionOnlySection(S));
 			}
 		}
 	}

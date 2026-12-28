@@ -78,6 +78,10 @@ void ARMBuildableRoad::RebuildMesh()
 		return;
 	}
 	AddChunkBoundaries(Frames);
+	if (mStairs)
+	{
+		RMStairs::AddRiserFrames(Frames);
+	}
 	PrepareChunks();
 	FRMMesh Top, Body;
 	TArray<bool> CoveredL, CoveredR;
@@ -86,9 +90,15 @@ void ARMBuildableRoad::RebuildMesh()
 	UMaterialInterface* BodyMat = LookMaterial(mLookBodyMaterials, mBodyMaterial);
 	if (mStairs)
 	{
-		// Stairs (1.9.0): steps in the plain look's concrete, all of it.
-		RMStairs::Build(Frames, GetRoadWidth(), mRoadHeight, !SlopeCapAt(0), !SlopeCapAt(1), Top, Body);
+		// Stairs (1.9.0): steps in the plain look's concrete, for looks only. They are walked on the road's own even
+		// surface, like the game's stairs: sections 0 and 1, solid but not drawn (solid sections come first: the engine
+		// counts a hit's section in their order). The steps are sections 3 and 4.
 		TopMat = BodyMat = mBodyMaterial;
+		RMGeometry::BuildRoad(Frames, GetRoadWidth(), mRoadHeight, mUVScale, FRMMarkings(), mEdgeLineInset, Top, Body, !SlopeCapAt(0), !SlopeCapAt(1));
+		FRMMesh Steps, StepsBody;
+		RMStairs::Build(Frames, GetRoadWidth(), mRoadHeight, !SlopeCapAt(0), !SlopeCapAt(1), &CoveredL, &CoveredR, true, Steps, StepsBody);
+		ApplyNearSection(Steps, 3, false, BodyMat);
+		ApplyNearSection(StepsBody, 4, false, BodyMat);
 	}
 	else
 	{
@@ -97,6 +107,21 @@ void ARMBuildableRoad::RebuildMesh()
 	}
 	ApplyNearSection(Top, 0, true, TopMat);
 	ApplyNearSection(Body, 1, true, BodyMat);
+	for (int32 C = 0; C < GetBuiltChunkCount(); ++C)
+	{
+		UProceduralMeshComponent* Near = GetChunkMesh(C, 0);
+		for (int32 S = 0; Near && S < Near->GetNumSections(); ++S)
+		{
+			if (IsCollisionOnlySection(S))
+			{
+				Near->SetMeshSectionVisible(S, false);
+			}
+			else if (!mStairs && S >= 3)
+			{
+				Near->ClearMeshSection(S); // turned back into a road
+			}
+		}
+	}
 	// Side slopes (1.6.0): the banks in the body's concrete, solid.
 	FRMMesh Slopes;
 	RequestSlopeMeasure();
@@ -119,8 +144,10 @@ void ARMBuildableRoad::RebuildMesh()
 	mLOD2Distance = mStairs ? 20000.f : GetDefault<ARMBuildableRoad>(GetClass())->mLOD2Distance;
 	if (mStairs)
 	{
-		ApplyFarSection(Top, 0, TopMat);
-		ApplyFarSection(Body, 1, BodyMat);
+		FRMMesh FarSteps, FarStepsBody;
+		RMStairs::Build(Frames, GetRoadWidth(), mRoadHeight, !SlopeCapAt(0), !SlopeCapAt(1), &CoveredL, &CoveredR, false, FarSteps, FarStepsBody);
+		ApplyFarSection(FarSteps, 0, TopMat);
+		ApplyFarSection(FarStepsBody, 1, BodyMat);
 		if (!Slopes.IsEmpty())
 		{
 			ApplyFarSection(Slopes, 2, BodyMat);
@@ -133,7 +160,10 @@ void ARMBuildableRoad::RebuildMesh()
 	{
 		FRMMesh FarTop, FarBody;
 		TArray<bool> FarCoveredL, FarCoveredR;
-		SlopeCovered(FarFrames, FarCoveredL, FarCoveredR);
+		if (!mStairs) // a stairs' banks start lower than the ramp's edge
+		{
+			SlopeCovered(FarFrames, FarCoveredL, FarCoveredR);
+		}
 		RMGeometry::BuildRoad(FarFrames, GetRoadWidth(), mRoadHeight, mUVScale, LimitMarkings(mPreviewMarkings.Get(mMarkings)), mEdgeLineInset, FarTop, FarBody,
 			!SlopeCapAt(0), !SlopeCapAt(1), GetShownLook() == 2 && !mStairs, &FarCoveredL, &FarCoveredR);
 		if (mStairs)
@@ -1485,6 +1515,10 @@ void ARMBuildableRoad::BuildSlopeMesh(const TArray<FVector2D>& Left, const TArra
 	TArray<FRMFrame> Frames;
 	GetLocalFrames(Frames, mMeshStep);
 	RMGeometry::ReduceRoadFrames(Frames, IsWalkingPath());
+	if (mStairs)
+	{
+		RMStairs::AddRiserFrames(Frames);
+	}
 	BuildSlopeMesh(Left, Right, Frames, Out, bBanksOnly, Kinds);
 }
 
@@ -1513,6 +1547,12 @@ void ARMBuildableRoad::BuildSlopeMesh(const TArray<FVector2D>& Left, const TArra
 	TArray<FVector> AllFoot[2];
 	TArray<float> AllDist[2];
 	TArray<FVector> AllFwd[2];
+	// Stairs (1.9.0): the banks start on the line through the steps' inner corners, so the steps stand on them.
+	TArray<FVector2D> StairsLine;
+	if (mStairs)
+	{
+		RMStairs::InnerLine(Frames, StairsLine);
+	}
 	const bool bWholeArch = RMSlopeKind::IsWholeRoad(SideKinds.KindOf(0)) && RMSlopeKind::IsWholeRoad(SideKinds.KindOf(1));
 	for (const float Side : { -1.f, 1.f })
 	{
@@ -1555,6 +1595,11 @@ void ARMBuildableRoad::BuildSlopeMesh(const TArray<FVector2D>& Left, const TArra
 			// shifted along the road, so the banks of two pieces (or a road and an intersection) meet flush.
 			P.Foot = P.Edge + P.Out * (BankRun * P.Drop) - FVector::UpVector * P.Drop;
 			P.Normal = (P.Out + FVector::UpVector * BankRun).GetSafeNormal(); // square to the bank, up and out
+			if (mStairs)
+			{
+				P.Edge.Z = RMStairs::HeightAt(StairsLine, P.Dist);
+				P.Foot.Z = FMath::Min(P.Foot.Z, P.Edge.Z);
+			}
 		}
 		// The inner side of a tight curve: feet that would cross are pulled together (a valley line, no bow tie).
 		{

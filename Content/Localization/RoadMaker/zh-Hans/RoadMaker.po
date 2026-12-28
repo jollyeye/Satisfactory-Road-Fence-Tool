@@ -1754,7 +1754,7 @@ msgstr ""
 #. Key:	StairsLevelHint
 #: Source/RoadMaker/Private/Holograms/RMRoadStairsHologram.cpp
 msgctxt "RoadMaker,StairsLevelHint"
-msgid "Stairs: this road is level, there is nothing to step"
+msgid "Stairs: this road rises less than one step (25 cm)"
 msgstr ""
 
 #. Key:	StairsConvertHint
@@ -1766,7 +1766,7 @@ msgstr ""
 #. Key:	StairsLevel
 #: Source/RoadMaker/Public/Holograms/RMDisqualifiers.h
 msgctxt "RoadMaker,StairsLevel"
-msgid "The road is level: nothing to step"
+msgid "Not enough height for a step (at least 25 cm)"
 msgstr ""
 
 #. Key:	StairsTooSteep
@@ -1790,7 +1790,7 @@ msgstr ""
 #. Key:	RoadStairs.Desc
 #: Content/Text/ST_RoadMaker.uasset
 msgctxt "RoadMakerAssets,RoadStairs.Desc"
-msgid "Concrete stairs for roads and walking paths, about 6 steps per metre of height. Two build modes. Connect two ends: orange circles mark the free road ends near you; click one, then the end of another road as wide as the first, and stairs join the two along the curve a road would take (up to 45 degrees). Click the picked end again to drop it. Convert a road: aim at a sloped road or walking path, the cyan lines show its steps; click to turn it into stairs. Aim at stairs (red lines) and click to turn them back into the road they were. The road tools, fences and side slopes work on stairs. Free."
+msgid "Concrete stairs for roads and walking paths, with steps of about 50 cm like the stair foundations. Two build modes. Connect two ends: orange circles mark the free road ends near you; click one, then the end of another road as wide as the first, and stairs join the two along the curve a road would take (up to 45 degrees). Click the picked end again to drop it. Convert a road: aim at a sloped road or walking path, the cyan lines show its steps; click to turn it into stairs. Aim at stairs (red lines) and click to turn them back into the road they were. The road tools, fences and side slopes work on stairs. Free."
 msgstr ""
 
 #. Key:	BuildMode.StairsConnect

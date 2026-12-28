@@ -87,6 +87,8 @@ public:
 	void SetCostMultiplier(int32 InMultiplier) { mCostMultiplier = FMath::Max(1, InMultiplier); }
 	int32 GetCostMultiplier() const { return mCostMultiplier; }
 	UProceduralMeshComponent* GetProceduralMesh() const { return mMesh; }
+	/** A section of the detailed mesh that is solid but never drawn (stairs): left out of the build animation. */
+	virtual bool IsCollisionOnlySection(int32 Section) const { return false; }
 	/**
 	 * The meshes a preview of this piece is drawn from, one per chunk: the simpler far version where there is one
 	 * (bSimple: Road Mode's preview bends every point of every copy, many times a second), else the detailed one.

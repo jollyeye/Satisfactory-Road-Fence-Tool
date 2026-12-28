@@ -316,7 +316,7 @@ class ROADMAKER_API URMCD_StairsLevel : public UFGConstructDisqualifier
 {
 	GENERATED_BODY()
 public:
-	URMCD_StairsLevel() { mDisqfualifyingText = NSLOCTEXT("RoadMaker", "StairsLevel", "The road is level: nothing to step"); }
+	URMCD_StairsLevel() { mDisqfualifyingText = NSLOCTEXT("RoadMaker", "StairsLevel", "Not enough height for a step (at least 25 cm)"); }
 };
 
 UCLASS()

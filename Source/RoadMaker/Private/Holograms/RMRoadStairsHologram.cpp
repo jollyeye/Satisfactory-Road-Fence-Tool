@@ -212,7 +212,7 @@ void ARMRoadStairsHologram::AimAtEnds(const FHitResult& Hit)
 				F.Pos -= GetActorLocation();
 			}
 			FRMMesh Steps, Body;
-			RMStairs::Build(Here, mRoadA->GetRoadWidth(), mRoadA->GetRoadHeight(), true, true, Steps, Body);
+			RMStairs::Build(Here, mRoadA->GetRoadWidth(), mRoadA->GetRoadHeight(), true, true, nullptr, nullptr, true, Steps, Body);
 			Steps.ApplyToSection(mPreviewMesh, 0, false);
 			Body.ApplyToSection(mPreviewMesh, 1, false);
 			UpdateHologramLook();
@@ -288,7 +288,7 @@ void ARMRoadStairsHologram::AimAtRoad(const FHitResult& Hit)
 	}
 	else if (Steps == 0)
 	{
-		RMScreenHint::Show(GetWorld(), NSLOCTEXT("RoadMaker", "StairsLevelHint", "Stairs: this road is level, there is nothing to step"), true);
+		RMScreenHint::Show(GetWorld(), NSLOCTEXT("RoadMaker", "StairsLevelHint", "Stairs: this road rises less than one step (25 cm)"), true);
 	}
 	else
 	{

@@ -45,15 +45,19 @@ Decided by the user: one tool, two modes, material concrete. **Stairs** (`RoadSt
 - **Convert a road**: aim at a sloped road or walking path (cyan lines: its steps), click: stairs along the same course. On
   stairs (red lines): back into the road, with the look and lines it had. Refused on a level road, and while train tracks or
   lane markings are on it (the steps would cut through them). Vehicle paths on it stay as they are.
-- Choices made while writing (not discussed): 6 steps per metre (16.7 cm), stretched so whole steps fit; half treads at both
+- Steps of 50 cm (asked after the first test: as the stair foundations), stretched so whole steps fit; half treads at both
   ends, level with the roads; stairs are always the plain concrete of the road's sides, whatever look the road has.
 - Code: `ARMBuildableRoad::mStairs` (saved, replicated): a road piece drawn with steps (`RMStairs`, plain geometry), so cut,
   split, join, fences, side slopes, dismantling and blueprints treat it as a road. `ARMRoadStairsHologram` (on Adjust Joint's
-  end circles). Walked on its real steps (no hidden ramp). Steps drawn to 200 m, a ramp beyond.
+  end circles). Steps drawn to 200 m, a ramp beyond.
+- After the first test (2026-12-29, to build and test): **walked on a flat surface** like the game's stairs (the head bobbed on
+  the real steps): the road's own surface, solid but not drawn (mesh sections 0 and 1; the steps are 3 and 4, not solid).
+  **Gaps beside the steps with side slopes**: the banks started on the road's even slope, above the lower steps; they now
+  start on the line through the steps' inner corners. **Edges rounded in the lighting** (4 cm, normals only, as on the cement
+  blocks).
 - Not on stairs: lane lines, lane markings, the road materials of the customizer; drawn on the map without lines.
-- Checked outside the game: the geometry (up, down, curved, shallow, a hump, 45 degrees, level) has whole steps, exact ends
+- Checked outside the game: the geometry (up, down, curved, shallow, a hump, 45 degrees, level, against banks) has whole steps, exact ends
   and no open faces. Not checked: the engine build, walking, the hologram.
 - To test: both modes on roads and walking paths; walking up and down (also while sprinting); a curve; cutting stairs; side
   slopes and fences on them; saving and loading; back to a road; dedicated server.
-- Open: with side slopes the bank starts on the road's even slope, so the steps stand up to 8 cm over / under its edge.
 - For muaxl: 17 new texts (keys `Stairs*`, `RoadStairs.*`, `BuildMode.Stairs*`).
