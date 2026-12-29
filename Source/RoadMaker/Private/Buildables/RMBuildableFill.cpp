@@ -2,6 +2,8 @@
 #include "Buildables/RMBuildableRoad.h"
 #include "Buildables/RMSwatchGroupRoads.h"
 #include "Buildables/RMStairs.h"
+#include "EngineUtils.h"
+#include "Engine/World.h"
 #include "ProceduralMeshComponent.h"
 #include "RoadMakerModule.h"
 #include "Net/UnrealNetwork.h"
@@ -22,6 +24,7 @@ void ARMBuildableFill::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out
 	DOREPLIFETIME(ARMBuildableFill, mHeight);
 	DOREPLIFETIME(ARMBuildableFill, mStairs);
 	DOREPLIFETIME(ARMBuildableFill, mLoft);
+	DOREPLIFETIME(ARMBuildableFill, mTreads);
 }
 
 void ARMBuildableFill::SetOutline(const TArray<FVector>& LocalOutline, float Height)
@@ -43,9 +46,146 @@ void ARMBuildableFill::SetStairs(bool bStairs)
 	mStairs = bStairs;
 	if (HasActorBegunPlay())
 	{
+		TArray<FVector> Ring;
+		GetWorldOutline(Ring);
+		FindStepsBeside(GetWorld(), Ring, GetActorLocation().Z, mTreads);
 		RebuildMesh();
 		ForceNetUpdate(); // built pieces are net dormant (issue #21)
 	}
+}
+
+void ARMBuildableFill::FindStepsBeside(UWorld* World, const TArray<FVector>& WorldRing, double BaseZ, TArray<float>& Out)
+{
+	Out.Reset();
+	if (!World || WorldRing.Num() < 3)
+	{
+		return;
+	}
+	const FBox Box = FBox(WorldRing).ExpandBy(50.0);
+	TArray<TArray<float>> Found;
+	for (TActorIterator<ARMBuildableRoad> It(World); It; ++It)
+	{
+		const ARMBuildableRoad* Road = *It;
+		if (!Road->HasStairs() || Road->GetIsDismantled() || Road->IsActorBeingDestroyed() || Road->IsHidden()
+			|| !Box.Intersect(Road->GetComponentsBoundingBox(true)))
+		{
+			continue;
+		}
+		TArray<FRMFrame> Frames;
+		Road->GetWorldFrames(Frames, 100.f);
+		// How much of the outline's height runs along the road's sides (at its end it is level: nothing to match).
+		double Low = 0.0, High = 0.0;
+		bool bTouches = false;
+		for (const float Side : { -0.5f, 0.5f })
+		{
+			for (const FVector& P : WorldRing)
+			{
+				for (int32 I = 0; I + 1 < Frames.Num(); ++I)
+				{
+					const FVector A = Frames[I].Pos + Frames[I].Right * (Road->GetRoadWidth() * Side);
+					const FVector B = Frames[I + 1].Pos + Frames[I + 1].Right * (Road->GetRoadWidth() * Side);
+					if (FMath::PointDistToSegmentSquared(P, A, B) < 100.0) // 10 cm
+					{
+						Low = bTouches ? FMath::Min(Low, double(P.Z)) : double(P.Z);
+						High = bTouches ? FMath::Max(High, double(P.Z)) : double(P.Z);
+						bTouches = true;
+						break;
+					}
+				}
+			}
+		}
+		if (High - Low < RMStairs::StepHeight * 0.5f)
+		{
+			continue;
+		}
+		RMGeometry::ReduceRoadFrames(Frames, Road->IsWalkingPath()); // as its mesh
+		TArray<float> All, Beside;
+		RMStairs::TreadHeights(Frames, All);
+		for (int32 I = 0; I < All.Num(); ++I)
+		{
+			// Only the steps that reach the outline.
+			if ((I + 1 >= All.Num() || (All[I] + All[I + 1]) * 0.5 > Low) && (I == 0 || (All[I - 1] + All[I]) * 0.5 < High))
+			{
+				Beside.Add(float(All[I] - BaseZ));
+			}
+		}
+		if (Beside.Num() > 0)
+		{
+			Found.Add(Beside);
+		}
+	}
+	// The road with the most steps along it first; the others only where they are higher or lower than those before.
+	Found.Sort([](const TArray<float>& A, const TArray<float>& B) { return A.Num() > B.Num(); });
+	for (const TArray<float>& Treads : Found)
+	{
+		const float Low = Out.Num() > 0 ? Out[0] : 0.f, High = Out.Num() > 0 ? Out.Last() : 0.f;
+		const bool bFirst = Out.Num() == 0;
+		for (const float Z : Treads)
+		{
+			if (bFirst || Z < Low - RMStairs::StepHeight * 0.5f || Z > High + RMStairs::StepHeight * 0.5f)
+			{
+				Out.Add(Z);
+			}
+		}
+		Out.Sort();
+	}
+}
+
+void ARMBuildableFill::MatchSteps(UWorld* World, const FTransform& At)
+{
+	TArray<FVector> Ring;
+	for (const FVector& P : mOutline)
+	{
+		Ring.Add(At.TransformPosition(P));
+	}
+	TArray<float> Treads;
+	FindStepsBeside(World, Ring, At.GetLocation().Z, Treads);
+	if (Treads == mTreads)
+	{
+		return;
+	}
+	mTreads = Treads;
+	if (HasActorBegunPlay() && mStairs)
+	{
+		RebuildMesh();
+		ForceNetUpdate();
+	}
+}
+
+void ARMBuildableFill::MatchStepsBeside(const ARMBuildableRoad* Road)
+{
+	if (!Road || !Road->GetWorld())
+	{
+		return;
+	}
+	const FBox Box = Road->GetComponentsBoundingBox(true).ExpandBy(50.0);
+	for (TActorIterator<ARMBuildableFill> It(Road->GetWorld()); It; ++It)
+	{
+		if (It->HasStairs() && !It->GetIsDismantled() && !It->IsActorBeingDestroyed() && Box.Intersect(It->GetComponentsBoundingBox(true)))
+		{
+			It->MatchSteps(Road->GetWorld(), It->GetActorTransform());
+		}
+	}
+}
+
+int32 ARMBuildableFill::GetStepEdges(TArray<FVector>& OutPairs) const
+{
+	OutPairs.Reset();
+	TArray<FVector> Points;
+	TArray<int32> Tris;
+	if (!GetSurface(Points, Tris, true))
+	{
+		return 0;
+	}
+	TArray<float> Treads = mTreads;
+	if (!mStairs)
+	{
+		TArray<FVector> Ring;
+		GetWorldOutline(Ring);
+		FindStepsBeside(GetWorld(), Ring, GetActorLocation().Z, Treads);
+	}
+	RMStairs::SurfaceStepEdges(Points, Tris, OutPairs, &Treads);
+	return RMStairs::CountSurfaceSteps(Points, &Treads);
 }
 
 bool ARMBuildableFill::GetSurface(TArray<FVector>& OutPoints, TArray<int32>& OutTris, bool bForSteps) const
@@ -80,7 +220,7 @@ void ARMBuildableFill::RebuildMesh()
 	if (mStairs)
 	{
 		FRMMesh Steps, StepsBody;
-		RMStairs::BuildOnSurface(Points, Tris, mOutline, mHeight, true, Steps, StepsBody);
+		RMStairs::BuildOnSurface(Points, Tris, mOutline, mHeight, true, Steps, StepsBody, &mTreads);
 		Steps.ApplyToSection(mMesh, 3, false);
 		StepsBody.ApplyToSection(mMesh, 4, false);
 		for (const int32 S : { 0, 1, 2, 3, 4 })
@@ -89,7 +229,7 @@ void ARMBuildableFill::RebuildMesh()
 		}
 		mMesh->SetMeshSectionVisible(0, false);
 		mMesh->SetMeshSectionVisible(1, false);
-		RMStairs::BuildOnSurface(Points, Tris, mOutline, mHeight, false, FarTop, FarBody);
+		RMStairs::BuildOnSurface(Points, Tris, mOutline, mHeight, false, FarTop, FarBody, &mTreads);
 		ApplyFarSection(FarTop, 0, mBodyMaterial);
 		ApplyFarSection(FarBody, 1, mBodyMaterial);
 	}

@@ -502,8 +502,14 @@ void ARMRoadStairsHologram::AimAtCurves(const FHitResult& Hit)
 				}
 			}
 			mFillBad = !RMFill::RingUsable(Coarse);
+			TArray<FVector> World;
+			for (const FVector& P : Ring)
+			{
+				World.Add(P + mFillOrigin);
+			}
+			ARMBuildableFill::FindStepsBeside(GetWorld(), World, mFillOrigin.Z, mPreviewTreads);
 			FRMMesh Steps, Body;
-			RMStairs::BuildOnSurface(Points, Tris, Ring, mFillHeight, true, Steps, Body);
+			RMStairs::BuildOnSurface(Points, Tris, Ring, mFillHeight, true, Steps, Body, &mPreviewTreads);
 			Steps.ApplyToSection(mPreviewMesh, 0, false);
 			Body.ApplyToSection(mPreviewMesh, 1, false);
 			UpdateHologramLook();
@@ -540,7 +546,7 @@ void ARMRoadStairsHologram::AimAtCurves(const FHitResult& Hit)
 	}
 	else
 	{
-		const int32 Steps = RMStairs::CountSurfaceSteps(Points);
+		const int32 Steps = RMStairs::CountSurfaceSteps(Points, &mPreviewTreads);
 		RMScreenHint::Show(GetWorld(), FText::Format(NSLOCTEXT("RoadMaker", "StairsCurveBuildHint", "Stairs: {0} steps (click to build; hold the snap key to use only the part of the longer curve opposite the shorter one)"),
 			FText::AsNumber(Steps)), Steps == 0 || mFillBad);
 	}
@@ -596,16 +602,10 @@ void ARMRoadStairsHologram::AimAtPiece(const FHitResult& Hit)
 		}
 		else
 		{
-			TArray<FVector> Points;
-			TArray<int32> Tris;
-			if (mFill->GetSurface(Points, Tris, true))
+			mPieceSteps = mFill->GetStepEdges(Lines);
+			for (FVector& P : Lines)
 			{
-				mPieceSteps = RMStairs::CountSurfaceSteps(Points);
-				RMStairs::SurfaceStepEdges(Points, Tris, Lines);
-				for (FVector& P : Lines)
-				{
-					P = mFill->GetActorTransform().TransformPosition(P);
-				}
+				P = mFill->GetActorTransform().TransformPosition(P);
 			}
 			TArray<FVector> Ring;
 			mFill->GetWorldOutline(Ring);
@@ -852,6 +852,7 @@ AActor* ARMRoadStairsHologram::Construct(TArray<AActor*>& out_children, FNetCons
 			New->SetLoft(mFillOutline.Num() / 2);
 			New->SetStairs(true);
 			New->SetOutline(mFillOutline, mFillHeight);
+			New->MatchSteps(World, T); // stairs roads beside it
 			ARMBuildableProcedural::JoinDesignerBefore(New, mFillSource);
 			UGameplayStatics::FinishSpawningActor(New, T);
 			ARMBuildableProcedural::JoinDesignerAfter(New);
@@ -875,6 +876,7 @@ AActor* ARMRoadStairsHologram::Construct(TArray<AActor*>& out_children, FNetCons
 		if (RMStairsTool::Usable(mRoadA))
 		{
 			mRoadA->SetStairs(mMakeStairs);
+			ARMBuildableFill::MatchStepsBeside(mRoadA);
 		}
 	}
 	else

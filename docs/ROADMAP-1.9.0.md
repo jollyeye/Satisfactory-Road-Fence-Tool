@@ -55,7 +55,7 @@ Decided by the user: one tool, material concrete (two modes, a third asked after
   **Gaps beside the steps with side slopes**: the banks started on the road's even slope, above the lower steps; they now
   start on the line through the steps' inner corners. **Edges rounded in the lighting** (4 cm, normals only, as on the cement
   blocks).
-- Second round (asked 2026-12-29, to build and test):
+- Second round (asked 2026-12-29, **confirmed in the game**):
   - Connect two ends: **no circles any more**, the ends are outlined as in the intersection tool.
   - **Convert also takes gap fills** (and back). The fill's surface is cut along its height lines, so the steps follow its shape.
   - **Between two curves** (new mode): click two edges at different heights (road / walking path sides, intersection curbs, or a
@@ -63,6 +63,11 @@ Decided by the user: one tool, material concrete (two modes, a third asked after
     key held: only the part of the longer one opposite the shorter one. Up to 45 degrees, at least 25 cm high. It is a gap
     fill with steps (`ARMBuildableFill::mStairs`, `mLoft`), with the paint of the first curve's piece.
   - Code: `RMStairs::BuildOnSurface` (any surface into steps), `LoftSurface`; walked on the even surface, as on roads.
+- **Steps run on round the corner** (asked 2026-12-29, to build and test): stairs between two curves (or a gap fill) beside a road
+  that is stairs too had their own step heights, so the risers did not meet at the shared edge. They now take over the
+  road's step heights (`MatchSteps`, `mTreads`), with whole steps added above and below; updated when the road is converted
+  or turned back. Between two stairs roads at overlapping heights only the one with more steps along the edge can match. Existing
+  ones: turn the road back and convert it again.
 - Not on stairs: lane lines, lane markings, the road materials of the customizer; drawn on the map without lines.
 - Checked outside the game: the geometry (up, down, curved, shallow, a hump, 45 degrees, level, against banks) has whole steps, exact ends
   and no open faces. Not checked: the engine build, walking, the hologram.

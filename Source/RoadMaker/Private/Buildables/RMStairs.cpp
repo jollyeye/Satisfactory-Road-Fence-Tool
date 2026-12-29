@@ -399,42 +399,114 @@ namespace RMStairs
 	// Steps cut out of a surface
 	// ---------------------------------------------------------------------------------------------
 
-	/** Lowest height, height of a step, number of steps. */
+	void TreadHeights(const TArray<FRMFrame>& Frames, TArray<float>& Out)
+	{
+		Out.Reset();
+		TArray<FPiece> Pieces;
+		Walk(Frames, Pieces);
+		for (const FPiece& P : Pieces)
+		{
+			for (const double Z : { P.Z, P.Z2 })
+			{
+				int32 I = 0;
+				while (I < Out.Num() && Out[I] < Z - 1.0)
+				{
+					++I;
+				}
+				if (I == Out.Num() || Out[I] > Z + 1.0)
+				{
+					Out.Insert(float(Z), I);
+				}
+			}
+		}
+	}
+
+	/** The heights of the treads, ascending; a riser stands where the surface is halfway between two. */
 	struct FLevels
 	{
-		double Base = 0.0;
-		double Step = StepHeight;
-		int32 Count = 0;
-		double Riser(int32 K) const { return Base + (K - 0.5) * Step; } // where the riser up to level K stands
-		double Tread(int32 K) const { return Base + K * Step; }
-		int32 LevelOf(double Z) const { return FMath::Clamp(int32((Z - Base) / Step + 0.5), 0, Count); }
+		TArray<double> Treads;
+		int32 Count = 0; // risers
+		double Tread(int32 K) const { return Treads[K]; }
+		double Riser(int32 K) const { return (Treads[K - 1] + Treads[K]) * 0.5; } // up to level K
+		double Step(int32 K) const { return Treads[K] - Treads[K - 1]; }
+		int32 LevelOf(double Z) const
+		{
+			int32 K = 0;
+			while (K < Count && Z >= Riser(K + 1))
+			{
+				++K;
+			}
+			return K;
+		}
 	};
 
-	static FLevels LevelsOf(const TArray<FVector>& Points)
+	/** Adds the treads from the last one up to Z, about StepHeight apart (at least one). */
+	static void ClimbTo(TArray<double>& Treads, double Z)
+	{
+		const double From = Treads[Treads.Num() - 1];
+		const int32 Num = FMath::Max(1, int32((Z - From) / StepHeight + 0.5));
+		for (int32 I = 1; I <= Num; ++I)
+		{
+			Treads.Add(From + (Z - From) * I / Num);
+		}
+	}
+
+	static FLevels LevelsOf(const TArray<FVector>& Points, const TArray<float>* Fixed)
 	{
 		FLevels L;
-		if (Points.Num() == 0)
+		double Low = 0.0, High = 0.0;
+		for (int32 I = 0; I < Points.Num(); ++I)
 		{
-			return L;
+			Low = I == 0 ? double(Points[I].Z) : FMath::Min(Low, double(Points[I].Z));
+			High = I == 0 ? double(Points[I].Z) : FMath::Max(High, double(Points[I].Z));
 		}
-		double Low = Points[0].Z, High = Points[0].Z;
-		for (const FVector& P : Points)
+		// The given treads this surface reaches.
+		int32 First = 0, Last = Fixed ? Fixed->Num() - 1 : -1;
+		while (First < Last && ((*Fixed)[First] + (*Fixed)[First + 1]) * 0.5 <= Low)
 		{
-			Low = FMath::Min(Low, double(P.Z));
-			High = FMath::Max(High, double(P.Z));
+			++First;
 		}
-		L.Base = Low;
-		L.Count = int32((High - Low) / StepHeight + 0.5);
-		if (L.Count > 0)
+		while (Last > First && ((*Fixed)[Last - 1] + (*Fixed)[Last]) * 0.5 >= High)
 		{
-			L.Step = (High - Low) / L.Count;
+			--Last;
 		}
+		constexpr double Same = 5.0; // closer than this: no step of its own
+		if (Last < First || (*Fixed)[First] > High || (*Fixed)[Last] < Low)
+		{
+			L.Treads.Add(Low);
+			if (High - Low >= StepHeight * 0.5)
+			{
+				ClimbTo(L.Treads, High);
+			}
+		}
+		else
+		{
+			// Further down than the given ones (not when some were left out there: then it ends beside them).
+			if (First == 0 && (*Fixed)[0] - Low > Same)
+			{
+				L.Treads.Add(Low);
+				ClimbTo(L.Treads, (*Fixed)[0]);
+			}
+			else
+			{
+				L.Treads.Add((*Fixed)[First]);
+			}
+			for (int32 I = First + 1; I <= Last; ++I)
+			{
+				ClimbTo(L.Treads, (*Fixed)[I]);
+			}
+			if (Last == Fixed->Num() - 1 && High - (*Fixed)[Last] > Same)
+			{
+				ClimbTo(L.Treads, High);
+			}
+		}
+		L.Count = L.Treads.Num() - 1;
 		return L;
 	}
 
-	int32 CountSurfaceSteps(const TArray<FVector>& Points)
+	int32 CountSurfaceSteps(const TArray<FVector>& Points, const TArray<float>* Fixed)
 	{
-		return LevelsOf(Points).Count;
+		return LevelsOf(Points, Fixed).Count;
 	}
 
 	bool LoftSurface(const TArray<FVector>& Ring, int32 Split, TArray<FVector>& OutPoints, TArray<int32>& OutTris)
@@ -557,10 +629,10 @@ namespace RMStairs
 		return Found == 2;
 	}
 
-	void SurfaceStepEdges(const TArray<FVector>& Points, const TArray<int32>& Tris, TArray<FVector>& OutPairs)
+	void SurfaceStepEdges(const TArray<FVector>& Points, const TArray<int32>& Tris, TArray<FVector>& OutPairs, const TArray<float>* Fixed)
 	{
 		OutPairs.Reset();
-		const FLevels L = LevelsOf(Points);
+		const FLevels L = LevelsOf(Points, Fixed);
 		const FVector None(0.0, 0.0, 0.0);
 		for (int32 T = 0; T + 2 < Tris.Num(); T += 3)
 		{
@@ -579,13 +651,13 @@ namespace RMStairs
 	}
 
 	void BuildOnSurface(const TArray<FVector>& Points, const TArray<int32>& Tris, const TArray<FVector>& Ring, float Height, bool bBevel,
-		FRMMesh& Steps, FRMMesh& Body)
+		FRMMesh& Steps, FRMMesh& Body, const TArray<float>* Fixed)
 	{
 		if (Points.Num() < 3 || Ring.Num() < 3)
 		{
 			return;
 		}
-		const FLevels L = LevelsOf(Points);
+		const FLevels L = LevelsOf(Points, Fixed);
 		const FVector Up(0.0, 0.0, 1.0), None(0.0, 0.0, 0.0), Along(1.0, 0.0, 0.0);
 		double Perimeter = 0.0, Area = 0.0;
 		for (int32 I = 0; I < Ring.Num(); ++I)
@@ -644,7 +716,7 @@ namespace RMStairs
 					Band = Cut(Band, L.Riser(K + 1), false);
 				}
 				// The tread, level; its front strip is lit as rounded.
-				const double Strip = bBevel && K > 0 ? FMath::Min(BevelWidth * Slope, L.Step * 0.4) : 0.0;
+				const double Strip = bBevel && K > 0 ? FMath::Min(BevelWidth * Slope, L.Step(K) * 0.4) : 0.0;
 				auto Tread = [&](const TArray<FCorner>& Piece)
 				{
 					if (Piece.Num() < 3)
@@ -682,7 +754,7 @@ namespace RMStairs
 					continue;
 				}
 				const FVector NA = A.Down.SizeSquared() > 0.01 ? A.Down.GetSafeNormal() : Fall, NB = B.Down.SizeSquared() > 0.01 ? B.Down.GetSafeNormal() : Fall;
-				const double Heights[3] = { L.Tread(K), L.Tread(K) - (bBevel ? double(BevelWidth) : L.Step * 0.5), L.Tread(K - 1) };
+				const double Heights[3] = { L.Tread(K), L.Tread(K) - (bBevel ? FMath::Min(double(BevelWidth), L.Step(K) * 0.5) : L.Step(K) * 0.5), L.Tread(K - 1) };
 				int32 V[6];
 				for (int32 R = 0; R < 3; ++R)
 				{

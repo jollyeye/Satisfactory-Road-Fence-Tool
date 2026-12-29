@@ -83,6 +83,8 @@ protected:
 	class ARMBuildableProcedural* mFillSource = nullptr;
 	/** The outline crosses itself or comes too close to itself (checked when it changes). */
 	bool mFillBad = false;
+	/** Step heights of stairs roads beside it, for the preview (the built piece finds them itself). */
+	TArray<float> mPreviewTreads;
 	/** Convert: to stairs, or back to a road. */
 	UPROPERTY(Replicated, CustomSerialization)
 	bool mMakeStairs = true;

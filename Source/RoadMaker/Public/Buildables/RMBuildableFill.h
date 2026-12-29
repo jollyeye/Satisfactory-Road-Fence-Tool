@@ -32,6 +32,18 @@ public:
 	void SetStairs(bool bStairs);
 	/** The even top surface (actor space). bForSteps: a finer one, so the steps' edges run smoothly. */
 	bool GetSurface(TArray<FVector>& OutPoints, TArray<int32>& OutTris, bool bForSteps) const;
+	/**
+	 * Server: takes over the step heights of stairs roads along the outline, so the steps run on into each other. With the actor's
+	 * transform, as this also runs before begin play.
+	 */
+	void MatchSteps(UWorld* World, const FTransform& At);
+	/** Server: the same for every fill with stairs beside a road that has just got or lost its steps. */
+	static void MatchStepsBeside(const class ARMBuildableRoad* Road);
+	/** The tread heights of the stairs roads along an outline (world), less BaseZ, ascending; empty: none there. */
+	static void FindStepsBeside(UWorld* World, const TArray<FVector>& WorldRing, double BaseZ, TArray<float>& Out);
+	/** The front edges of the steps it has or would get (actor space, pairs of points); returns the number of steps. */
+	int32 GetStepEdges(TArray<FVector>& OutPairs) const;
+
 	/** As on roads: the surface (0 and 1) is solid but not drawn, the steps (3 and 4) are drawn but not solid. */
 	virtual bool IsCollisionOnlySection(int32 Section) const override { return mStairs && Section < 2; }
 
@@ -69,4 +81,8 @@ protected:
 	/** Points of the first of two curves (SetLoft); 0: an ordinary fill. */
 	UPROPERTY(SaveGame, ReplicatedUsing = OnRep_Outline)
 	int32 mLoft = 0;
+
+	/** Tread heights taken over from stairs roads beside it (actor space, ascending; MatchSteps). */
+	UPROPERTY(SaveGame, ReplicatedUsing = OnRep_Outline)
+	TArray<float> mTreads;
 };
