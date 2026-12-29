@@ -2,7 +2,11 @@
 
 Started 2026-12-24, after 1.8.3 (released 2026-12-23).
 
-## Boom Barrier: new post, "Blade" (asked 2026-12-24, built 2026-12-24, second version to build and test)
+**On hold since 2026-12-29** (user): everything below is written and confirmed in the game; waiting for ficsit.app to fix its
+upload problem ("must specify at least one part"; 1.8.3 is on GitHub only). Then: 1.8.3 on ficsit.app, version number,
+changelog, new texts for muaxl.
+
+## Boom Barrier: new post, "Blade" (asked 2026-12-24, built 2026-12-24, **done**, confirmed in the game 2026-12-29)
 The old post was too simple. Three designs were previewed (Cabinet, Blade, Projector); the user chose the Blade and dropped
 the others. It replaces the old model: barriers already built change too. The hologram arm, placement, modes, window and
 Automated Machines hooks are unchanged. Previews: `docs/concepts/boom-barrier/`.
@@ -29,7 +33,7 @@ Automated Machines hooks are unchanged. Previews: `docs/concepts/boom-barrier/`.
 - To test: old and new barriers show the new post; painting changes shells and lens; the three modes' lights; the switches at
   40 m and 100 m; the placement hologram; a barrier in a blueprint; the icon.
 
-## Vehicles lie along the road's slope (issue #40, written 2026-12-28, to build and test)
+## Vehicles lie along the road's slope (issue #40, written 2026-12-28, **confirmed in single player** 2026-12-29; a server not tested)
 andrewfenn (1.8.2, dedicated server): on a steep road a vehicle isn't built and its hologram stays. Single player builds
 it, but the hologram isn't aligned with the road (user, 2026-12-28). Guess, not proven: the vehicle would start partly
 inside the road and the server refuses it. `RMVehicleTilt`: on our roads, intersections, fills and markings the hologram
