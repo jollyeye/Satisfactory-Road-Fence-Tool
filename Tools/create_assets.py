@@ -566,15 +566,20 @@ finish(holo_slopes)
 # Stairs build modes (1.9.0).
 bm_stairs_connect = make_bp("Holograms", "BM_StairsConnect", BuildModeDescriptor)
 setp(cdo(bm_stairs_connect), text("Connect two ends", "BuildMode.StairsConnect"), "m_display_name", "mDisplayName")
-setp(cdo(bm_stairs_connect), text("Click a free road end (orange circle), then the end of another road as wide as the first: stairs join the two, up to 45 degrees.", "BuildMode.StairsConnect.Desc"), "m_description", "mDescription")
+setp(cdo(bm_stairs_connect), text("Click a free road end, then the end of another road as wide as the first: stairs join the two, up to 45 degrees.", "BuildMode.StairsConnect.Desc"), "m_description", "mDescription")
 finish(bm_stairs_connect)
 bm_stairs_convert = make_bp("Holograms", "BM_StairsConvert", BuildModeDescriptor)
-setp(cdo(bm_stairs_convert), text("Convert a road", "BuildMode.StairsConvert"), "m_display_name", "mDisplayName")
-setp(cdo(bm_stairs_convert), text("Aim at a sloped road or walking path and click: it becomes stairs along the same course. On stairs: turns them back into a road.", "BuildMode.StairsConvert.Desc"), "m_description", "mDescription")
+setp(cdo(bm_stairs_convert), text("Convert", "BuildMode.StairsConvert"), "m_display_name", "mDisplayName")
+setp(cdo(bm_stairs_convert), text("Aim at a sloped road, walking path or gap fill and click: it becomes stairs of the same shape. On stairs: turns them back.", "BuildMode.StairsConvert.Desc"), "m_description", "mDescription")
 finish(bm_stairs_convert)
+bm_stairs_curves = make_bp("Holograms", "BM_StairsCurves", BuildModeDescriptor)
+setp(cdo(bm_stairs_curves), text("Between two curves", "BuildMode.StairsCurves"), "m_display_name", "mDisplayName")
+setp(cdo(bm_stairs_curves), text("Click two edges at different heights (road and walking path sides, road ends, intersection curbs): the steps change from the first curve into the second. Hold the snap key to use only the part of the longer curve opposite the shorter one.", "BuildMode.StairsCurves.Desc"), "m_description", "mDescription")
+finish(bm_stairs_curves)
 holo_stairs = make_bp("Holograms", "Holo_RoadStairs", RMRoadStairsHologram)
 setp(cdo(holo_stairs), bm_stairs_connect.generated_class(), "m_build_mode_stairs_connect", "mBuildModeStairsConnect")
 setp(cdo(holo_stairs), bm_stairs_convert.generated_class(), "m_build_mode_stairs_convert", "mBuildModeStairsConvert")
+setp(cdo(holo_stairs), bm_stairs_curves.generated_class(), "m_build_mode_stairs_curves", "mBuildModeStairsCurves")
 finish(holo_stairs)
 
 holo_gantry = make_bp("Holograms", "Holo_SignGantry", RMGantryHologram)
@@ -753,7 +758,7 @@ TOOLS = [
      {}, [], road_icons, {}),
     ("RoadSlopes", RMBuildableRoadTool, holo_slopes, "Side Slopes", "Banks a raised road, walking path or intersection down to the terrain (cement blocks, solid). Build modes: Normal slope (1 : 1.5, 34 degrees, down to 8 m), Steep slope (1 : 0.75, 53 degrees, down to 16 m) Straight wall (straight down to the ground, up to 100 m) , Single arch bridge (roads only, both sides: one flat arch end to end) and Arch bridge on pillars (flat arches between pillars down to the terrain). Roads: aim at the side you want, the cyan cage shows its bank; click to add it (each side on its own, other roads are ignored). Intersections: curb by curb. Hold the snap key for both sides / all curbs. None where the ground is level with the edge; not possible where the ground is further below than the mode allows (red lines). Aim at a bank of the build mode's kind (red cage) and click to remove it; a bank of another kind is changed to it. Off on new pieces; cut, adjusted and copied roads keep them and are measured again. Free.",
      {}, [], road_icons, {}),
-    ("RoadStairs", RMBuildableRoadTool, holo_stairs, "Stairs", "Concrete stairs for roads and walking paths, with steps of about 50 cm like the stair foundations. Two build modes. Connect two ends: orange circles mark the free road ends near you; click one, then the end of another road as wide as the first, and stairs join the two along the curve a road would take (up to 45 degrees). Click the picked end again to drop it. Convert a road: aim at a sloped road or walking path, the cyan lines show its steps; click to turn it into stairs. Aim at stairs (red lines) and click to turn them back into the road they were. The road tools, fences and side slopes work on stairs. Free.",
+    ("RoadStairs", RMBuildableRoadTool, holo_stairs, "Stairs", "Concrete stairs with steps of about 50 cm like the stair foundations. Build modes. Connect two ends: click a free road end, then the end of another road as wide as the first; stairs join the two along the curve a road would take (up to 45 degrees). Between two curves: click two edges at different heights (road and walking path sides, road ends, intersection curbs); the steps change from the first curve into the second. Convert: aim at a sloped road, walking path or gap fill, the cyan lines show its steps; click to turn it into stairs, click stairs (red lines) to turn them back. Click something picked again to drop it. The road tools, fences and side slopes work on stairs made from roads. Free.",
      {}, [], road_icons, {}),
     ("FenceCut", RMBuildableRoadTool, holo_fence_cut, "Cut Fence", "Aim at a road fence or fence wall: the orange outline shows where it is cut. Click to split it there into two that keep its course, side, material and paint. Hold the snap key near a road end (for example where the road was cut) to snap the cut in line with it. Nothing else is cut. Free.",
      {}, [], fence_icons, {}),

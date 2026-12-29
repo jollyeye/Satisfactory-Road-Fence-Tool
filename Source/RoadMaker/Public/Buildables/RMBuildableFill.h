@@ -20,6 +20,20 @@ public:
 
 	/** The top outline in actor space (closed: the last point joins the first) and the slab thickness. */
 	void SetOutline(const TArray<FVector>& LocalOutline, float Height);
+	/**
+	 * Before begin play: the outline is two curves (1.9.0, the Stairs tool): its first Points points one, the rest, backwards, the
+	 * other. The surface runs straight between them instead of being smoothed.
+	 */
+	void SetLoft(int32 Points) { mLoft = Points; }
+
+	/** Drawn as stairs (1.9.0): concrete steps along the surface's height lines, walked on the even surface (RMStairs). */
+	bool HasStairs() const { return mStairs; }
+	/** Server (or before begin play): steps, or the plain surface. */
+	void SetStairs(bool bStairs);
+	/** The even top surface (actor space). bForSteps: a finer one, so the steps' edges run smoothly. */
+	bool GetSurface(TArray<FVector>& OutPoints, TArray<int32>& OutTris, bool bForSteps) const;
+	/** As on roads: the surface (0 and 1) is solid but not drawn, the steps (3 and 4) are drawn but not solid. */
+	virtual bool IsCollisionOnlySection(int32 Section) const override { return mStairs && Section < 2; }
 
 	/** Top outline in world space (closed). */
 	void GetWorldOutline(TArray<FVector>& OutOutline) const;
@@ -48,4 +62,11 @@ protected:
 
 	UPROPERTY(SaveGame, ReplicatedUsing = OnRep_Outline)
 	float mHeight = 100.f;
+
+	UPROPERTY(SaveGame, ReplicatedUsing = OnRep_Outline)
+	bool mStairs = false;
+
+	/** Points of the first of two curves (SetLoft); 0: an ordinary fill. */
+	UPROPERTY(SaveGame, ReplicatedUsing = OnRep_Outline)
+	int32 mLoft = 0;
 };

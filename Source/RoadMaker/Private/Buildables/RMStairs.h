@@ -37,4 +37,24 @@ namespace RMStairs
 
 	/** The front edge (left, right) of every step, and both ends' edges: for the tool's outline. */
 	void StepEdges(const TArray<FRMFrame>& Frames, float Width, TArray<FVector>& OutLeft, TArray<FVector>& OutRight);
+
+	// --- Steps cut out of any surface (gap fills; stairs between two curves) ---------------------------------------
+	// The surface (triangles over an outline) is cut along its height lines, one step apart: between two lines it becomes
+	// level, at each line a riser stands. The lowest and highest places of the outline are half steps, level with it.
+
+	/** How many steps high the surface is (0: less than half a step). */
+	int32 CountSurfaceSteps(const TArray<FVector>& Points);
+
+	/**
+	 * The surface between two curves: the first Split points of Ring are one, the rest, backwards, the other (as many).
+	 * Straight lines between points of the same number, climbing evenly. False if the two do not match.
+	 */
+	bool LoftSurface(const TArray<FVector>& Ring, int32 Split, TArray<FVector>& OutPoints, TArray<int32>& OutTris);
+
+	/** Steps (treads, risers) and Body (sides round the outline, underside) of a surface Height thick; as Build. */
+	void BuildOnSurface(const TArray<FVector>& Points, const TArray<int32>& Tris, const TArray<FVector>& Ring, float Height, bool bBevel,
+		FRMMesh& Steps, FRMMesh& Body);
+
+	/** The front edges of a surface's steps, as pairs of points: for the tool's outline. */
+	void SurfaceStepEdges(const TArray<FVector>& Points, const TArray<int32>& Tris, TArray<FVector>& OutPairs);
 }

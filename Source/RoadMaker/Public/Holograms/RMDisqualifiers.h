@@ -334,3 +334,19 @@ class ROADMAKER_API URMCD_StairsRiders : public UFGConstructDisqualifier
 public:
 	URMCD_StairsRiders() { mDisqfualifyingText = NSLOCTEXT("RoadMaker", "StairsRiders", "Remove the train tracks and lane markings on the road first"); }
 };
+
+UCLASS()
+class ROADMAKER_API URMCD_StairsAimAtEnd : public UFGConstructDisqualifier
+{
+	GENERATED_BODY()
+public:
+	URMCD_StairsAimAtEnd() { mDisqfualifyingText = NSLOCTEXT("RoadMaker", "StairsAimAtEnd", "Aim at a free road end"); }
+};
+
+UCLASS()
+class ROADMAKER_API URMCD_StairsAimAtCurve : public UFGConstructDisqualifier
+{
+	GENERATED_BODY()
+public:
+	URMCD_StairsAimAtCurve() { mDisqfualifyingText = NSLOCTEXT("RoadMaker", "StairsAimAtCurve", "Aim at a road or walking path edge, a road's end or an intersection curb"); }
+};

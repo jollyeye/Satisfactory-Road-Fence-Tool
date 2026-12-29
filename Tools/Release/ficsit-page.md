@@ -55,7 +55,8 @@ Roads, intersections and road fences unlock in the **Road Maker** milestone in T
 ### Stairs — Road Maker › Edit road
 - Concrete stairs for roads and walking paths of any width, with 50 cm steps like the stair foundations, straight or along a curve. Free. Build modes:
   - **Connect two ends**: click a free road end, then the end of another road as wide as the first: stairs join the two (up to 45°).
-  - **Convert a road**: click a sloped road or walking path to turn it into stairs; click stairs to turn them back.
+  - **Between two curves**: click two edges at different heights (road and walking path sides, road ends, intersection curbs): the steps change from the first curve into the second. Hold the snap key to use only the part of the longer curve opposite the shorter one.
+  - **Convert**: click a sloped road, walking path or gap fill to turn it into stairs; click stairs to turn them back.
 - They stay a road piece: cut them, split them, put fences or side slopes on them.
 
 ### Side Slopes — Road Maker › Edit road
@@ -165,7 +166,7 @@ Roads, intersections and road fences unlock in the **Road Maker** milestone in T
 ## Changelog for version 1.9.0
 
 **New**
-- **Stairs** (Edit road): concrete stairs between two road ends, or a sloped road or walking path turned into stairs (and back).
+- **Stairs** (Edit road): concrete stairs between two road ends or between any two curves, or a sloped road, walking path or gap fill turned into stairs (and back).
 
 **Changed**
 - **Boom Barrier: a new post.** Two painted shells round a dark core, light lines and rings that show the mode (green, orange, red), a vent, and a camera lens on both road sides that glows in the paint's secondary colour. Barriers already built get the new post too; the hologram arm and everything it does are unchanged.

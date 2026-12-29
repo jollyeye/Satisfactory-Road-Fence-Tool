@@ -3001,7 +3001,23 @@ void RMGeometry::BuildSignWallFace(const TArray<FRMFrame>& Frames, FRMMesh& Face
 	(void)Height;
 }
 
-bool RMGeometry::BuildSlab(const TArray<FVector>& Ring, float Height, float UVScale, FRMMesh& Top, FRMMesh& Body, float GridSpacing, bool bCircuitSides)
+bool RMGeometry::SlabSurface(const TArray<FVector>& Ring, float GridSpacing, TArray<FVector>& OutPoints, TArray<int32>& OutTris)
+{
+	if (Ring.Num() < 3)
+	{
+		return false;
+	}
+	if (IsectSmoothTop(Ring, GridSpacing, OutPoints, OutTris))
+	{
+		return true;
+	}
+	OutPoints = Ring;
+	OutTris.Reset();
+	return TriangulatePolygon2D(Ring, OutTris) && OutTris.Num() >= 3;
+}
+
+bool RMGeometry::BuildSlab(const TArray<FVector>& Ring, float Height, float UVScale, FRMMesh& Top, FRMMesh& Body, float GridSpacing, bool bCircuitSides,
+	const TArray<FVector>* SurfacePoints, const TArray<int32>* SurfaceTris)
 {
 	if (Ring.Num() < 3)
 	{
@@ -3017,7 +3033,12 @@ bool RMGeometry::BuildSlab(const TArray<FVector>& Ring, float Height, float UVSc
 	TArray<FVector> TopPoints;
 	TArray<int32> TopTris;
 	{
-		if (!IsectSmoothTop(Ring, GridSpacing, TopPoints, TopTris))
+		if (SurfacePoints && SurfaceTris)
+		{
+			TopPoints = *SurfacePoints;
+			TopTris = *SurfaceTris;
+		}
+		else if (!IsectSmoothTop(Ring, GridSpacing, TopPoints, TopTris))
 		{
 			TopPoints = Ring;
 			TopTris = Tris;

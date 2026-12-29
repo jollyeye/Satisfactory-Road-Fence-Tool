@@ -38,8 +38,8 @@ is turned about the aimed point to the surface, heading kept; not when placed on
   vehicle path and vanilla ramps as before; then on a server.
 
 ## Stairs (asked 2026-12-24 as "stair path", decided and written 2026-12-29, to build and test)
-Decided by the user: one tool, two modes, material concrete. **Stairs** (`RoadStairs`, Road Maker > Edit road, free):
-- **Connect two ends** (default): click a free road end (orange circle; a green arrow marks it), then the end of another road
+Decided by the user: one tool, material concrete (two modes, a third asked after the test). **Stairs** (`RoadStairs`, Road Maker > Edit road, free):
+- **Connect two ends** (default): click a free road end (outlined in orange; the picked one in white with an arrow), then the end of another road
   as wide as the first and of the same kind (road / walking path); only ends that fit are shown. The road tool's curve,
   climbing evenly, up to 45 degrees, 1 km. Click the picked end again to drop it. Preview: the real steps as a hologram.
 - **Convert a road**: aim at a sloped road or walking path (cyan lines: its steps), click: stairs along the same course. On
@@ -50,14 +50,22 @@ Decided by the user: one tool, two modes, material concrete. **Stairs** (`RoadSt
 - Code: `ARMBuildableRoad::mStairs` (saved, replicated): a road piece drawn with steps (`RMStairs`, plain geometry), so cut,
   split, join, fences, side slopes, dismantling and blueprints treat it as a road. `ARMRoadStairsHologram` (on Adjust Joint's
   end circles). Steps drawn to 200 m, a ramp beyond.
-- After the first test (2026-12-29, to build and test): **walked on a flat surface** like the game's stairs (the head bobbed on
+- After the first test (2026-12-29, **confirmed in the game**): **walked on a flat surface** like the game's stairs (the head bobbed on
   the real steps): the road's own surface, solid but not drawn (mesh sections 0 and 1; the steps are 3 and 4, not solid).
   **Gaps beside the steps with side slopes**: the banks started on the road's even slope, above the lower steps; they now
   start on the line through the steps' inner corners. **Edges rounded in the lighting** (4 cm, normals only, as on the cement
   blocks).
+- Second round (asked 2026-12-29, to build and test):
+  - Connect two ends: **no circles any more**, the ends are outlined as in the intersection tool.
+  - **Convert also takes gap fills** (and back). The fill's surface is cut along its height lines, so the steps follow its shape.
+  - **Between two curves** (new mode): click two edges at different heights (road / walking path sides, intersection curbs, or a
+    road's end when aiming within 3 m of it): the steps change evenly from the first curve into the second. Whole curves; snap
+    key held: only the part of the longer one opposite the shorter one. Up to 45 degrees, at least 25 cm high. It is a gap
+    fill with steps (`ARMBuildableFill::mStairs`, `mLoft`), with the paint of the first curve's piece.
+  - Code: `RMStairs::BuildOnSurface` (any surface into steps), `LoftSurface`; walked on the even surface, as on roads.
 - Not on stairs: lane lines, lane markings, the road materials of the customizer; drawn on the map without lines.
 - Checked outside the game: the geometry (up, down, curved, shallow, a hump, 45 degrees, level, against banks) has whole steps, exact ends
   and no open faces. Not checked: the engine build, walking, the hologram.
-- To test: both modes on roads and walking paths; walking up and down (also while sprinting); a curve; cutting stairs; side
+- To test: a gap fill into stairs and back; two curves (side to side, curb to side, end to side, with the snap key); then the other modes on roads and walking paths; walking up and down (also while sprinting); a curve; cutting stairs; side
   slopes and fences on them; saving and loading; back to a road; dedicated server.
-- For muaxl: 17 new texts (keys `Stairs*`, `RoadStairs.*`, `BuildMode.Stairs*`).
+- For muaxl: 27 new texts (keys `Stairs*`, `RoadStairs.*`, `BuildMode.Stairs*`).

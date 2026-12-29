@@ -78,7 +78,8 @@ namespace
 			return nullptr;
 		}
 		const ARMBuildableRoad* AsRoad = Cast<ARMBuildableRoad>(Piece);
-		if (AsRoad && AsRoad->HasStairs())
+		const ARMBuildableFill* AsFill = Cast<ARMBuildableFill>(Piece);
+		if ((AsRoad && AsRoad->HasStairs()) || (AsFill && AsFill->HasStairs()))
 		{
 			return nullptr; // stairs are always concrete
 		}

@@ -387,5 +387,8 @@ namespace RMGeometry
 	 * points every GridSpacing inside, their heights smoothed between the outline's (like an intersection top), the
 	 * bottom Height below the outline, and vertical sides. False if the outline crosses itself or is too small.
 	 */
-	ROADMAKER_API bool BuildSlab(const TArray<FVector>& Ring, float Height, float UVScale, FRMMesh& Top, FRMMesh& Body, float GridSpacing = 250.f, bool bCircuitSides = false);
+	ROADMAKER_API bool BuildSlab(const TArray<FVector>& Ring, float Height, float UVScale, FRMMesh& Top, FRMMesh& Body, float GridSpacing = 250.f, bool bCircuitSides = false,
+		const TArray<FVector>* SurfacePoints = nullptr, const TArray<int32>* SurfaceTris = nullptr);
+	/** The top surface BuildSlab makes for an outline (points, triangles). BuildSlab takes another one with SurfacePoints / Tris. */
+	ROADMAKER_API bool SlabSurface(const TArray<FVector>& Ring, float GridSpacing, TArray<FVector>& OutPoints, TArray<int32>& OutTris);
 }

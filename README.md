@@ -46,7 +46,7 @@ Everything is in one build menu tab, **Road Maker**: Roads, Fence Walls, Curved 
   roads end to end into one), Merge Road (two roads side by side into one wider road), Adjust
   Joint (move where roads meet; straight roads stay straight), Smooth Joint (round a corner with a flush
   curve; also three or more roads, or a road and an intersection), Cut Fence, Join Fence.
-- Stairs: concrete stairs between two road ends, or a sloped road or walking path turned into stairs.
+- Stairs: concrete stairs between two road ends or between any two curves, or a sloped road, walking path or gap fill turned into stairs.
 - Side Slopes: raised roads and intersections get a normal (34°) or steep (53°) bank or a straight wall down to the
   terrain; raised roads also a single arch or an arch bridge on pillars.
 

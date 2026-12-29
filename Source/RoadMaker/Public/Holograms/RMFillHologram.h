@@ -39,9 +39,10 @@ public:
 	virtual AActor* Construct(TArray<AActor*>& out_children, FNetConstructionID constructionID) override;
 	virtual void SetMaterialState(EHologramMaterialState state) override;
 
+	/** The edge curve under the aim (road / walking path side, intersection curb), or false. The Stairs tool uses it too. */
+	static bool FindAimedEdge(const FHitResult& Hit, FRMFillPick& Out);
+
 protected:
-	/** The edge curve under the aim (road / walking path side, intersection curb), or false. */
-	bool FindAimedEdge(const FHitResult& Hit, FRMFillPick& Out) const;
 	/** The outline from the picks (see the header comment); fills mRing, mClosedByCurves, mCloseA / B, mValid. */
 	void BuildLoop();
 	void RebuildOverlay();

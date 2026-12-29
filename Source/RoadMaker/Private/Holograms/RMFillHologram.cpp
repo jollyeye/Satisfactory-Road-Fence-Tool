@@ -261,7 +261,7 @@ bool ARMFillHologram::IsValidHitResult(const FHitResult& InHit) const
 	return Cast<ARMBuildableProcedural>(Hit.GetActor()) != nullptr || Super::IsValidHitResult(Hit);
 }
 
-bool ARMFillHologram::FindAimedEdge(const FHitResult& Hit, FRMFillPick& Out) const
+bool ARMFillHologram::FindAimedEdge(const FHitResult& Hit, FRMFillPick& Out)
 {
 	AActor* Actor = Hit.GetActor();
 	if (ARMBuildableRoad* Road = Cast<ARMBuildableRoad>(Actor))

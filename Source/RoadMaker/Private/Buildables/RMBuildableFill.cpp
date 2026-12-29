@@ -1,6 +1,7 @@
 #include "Buildables/RMBuildableFill.h"
 #include "Buildables/RMBuildableRoad.h"
 #include "Buildables/RMSwatchGroupRoads.h"
+#include "Buildables/RMStairs.h"
 #include "ProceduralMeshComponent.h"
 #include "RoadMakerModule.h"
 #include "Net/UnrealNetwork.h"
@@ -19,6 +20,8 @@ void ARMBuildableFill::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(ARMBuildableFill, mOutline);
 	DOREPLIFETIME(ARMBuildableFill, mHeight);
+	DOREPLIFETIME(ARMBuildableFill, mStairs);
+	DOREPLIFETIME(ARMBuildableFill, mLoft);
 }
 
 void ARMBuildableFill::SetOutline(const TArray<FVector>& LocalOutline, float Height)
@@ -31,6 +34,25 @@ void ARMBuildableFill::SetOutline(const TArray<FVector>& LocalOutline, float Hei
 	}
 }
 
+void ARMBuildableFill::SetStairs(bool bStairs)
+{
+	if (bStairs == mStairs)
+	{
+		return;
+	}
+	mStairs = bStairs;
+	if (HasActorBegunPlay())
+	{
+		RebuildMesh();
+		ForceNetUpdate(); // built pieces are net dormant (issue #21)
+	}
+}
+
+bool ARMBuildableFill::GetSurface(TArray<FVector>& OutPoints, TArray<int32>& OutTris, bool bForSteps) const
+{
+	return (mLoft > 0 && RMStairs::LoftSurface(mOutline, mLoft, OutPoints, OutTris)) || RMGeometry::SlabSurface(mOutline, bForSteps ? 100.f : 250.f, OutPoints, OutTris);
+}
+
 void ARMBuildableFill::RebuildMesh()
 {
 	if (mDismantling)
@@ -39,8 +61,11 @@ void ARMBuildableFill::RebuildMesh()
 	}
 	mMesh->ClearAllMeshSections();
 	ClearFarMesh();
+	TArray<FVector> Points;
+	TArray<int32> Tris;
+	const bool bSurface = GetSurface(Points, Tris, mStairs);
 	FRMMesh Top, Body;
-	if (!RMGeometry::BuildSlab(mOutline, mHeight, mUVScale, Top, Body, 250.f, GetShownLook() == 2))
+	if (!bSurface || !RMGeometry::BuildSlab(mOutline, mHeight, mUVScale, Top, Body, 250.f, GetShownLook() == 2 && !mStairs, &Points, &Tris))
 	{
 		UE_LOG(LogRoadMaker, Warning, TEXT("%s: could not build the fill from %d outline points"), *GetName(), mOutline.Num());
 		return;
@@ -51,9 +76,30 @@ void ARMBuildableFill::RebuildMesh()
 	UMaterialInterface* BodyMat = LookMaterial(mLookBodyMaterials, mBodyMaterial);
 	ApplyMaterial(0, TopMat);
 	ApplyMaterial(1, BodyMat);
-	// Far: fewer points inside.
 	FRMMesh FarTop, FarBody;
-	if (RMGeometry::BuildSlab(mOutline, mHeight, mUVScale, FarTop, FarBody, 800.f, GetShownLook() == 2))
+	if (mStairs)
+	{
+		FRMMesh Steps, StepsBody;
+		RMStairs::BuildOnSurface(Points, Tris, mOutline, mHeight, true, Steps, StepsBody);
+		Steps.ApplyToSection(mMesh, 3, false);
+		StepsBody.ApplyToSection(mMesh, 4, false);
+		for (const int32 S : { 0, 1, 2, 3, 4 })
+		{
+			ApplyMaterial(S, mBodyMaterial); // the road sides' concrete, whatever look the fill has
+		}
+		mMesh->SetMeshSectionVisible(0, false);
+		mMesh->SetMeshSectionVisible(1, false);
+		RMStairs::BuildOnSurface(Points, Tris, mOutline, mHeight, false, FarTop, FarBody);
+		ApplyFarSection(FarTop, 0, mBodyMaterial);
+		ApplyFarSection(FarBody, 1, mBodyMaterial);
+	}
+	else if (mLoft > 0)
+	{
+		ApplyFarSection(Top, 0, TopMat);
+		ApplyFarSection(Body, 1, BodyMat);
+	}
+	// Far: fewer points inside.
+	else if (RMGeometry::BuildSlab(mOutline, mHeight, mUVScale, FarTop, FarBody, 800.f, GetShownLook() == 2))
 	{
 		ApplyFarSection(FarTop, 0, TopMat);
 		ApplyFarSection(FarBody, 1, BodyMat);
@@ -78,7 +124,7 @@ uint32 ARMBuildableFill::GetShapeKey() const
 	{
 		Key = HashCombine(Key, GetTypeHash(P));
 	}
-	return HashCombine(Key, GetTypeHash(mHeight));
+	return HashCombine(HashCombine(Key, GetTypeHash(mHeight)), mStairs ? 5u : 3u);
 }
 
 void ARMBuildableFill::ApplyPaint(const FFactoryCustomizationData& Data)

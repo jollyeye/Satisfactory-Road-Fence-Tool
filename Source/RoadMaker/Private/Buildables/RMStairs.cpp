@@ -394,4 +394,359 @@ namespace RMStairs
 		}
 		Add(Frames[Frames.Num() - 1], Frames[Frames.Num() - 1].Pos.Z);
 	}
+
+	// ---------------------------------------------------------------------------------------------
+	// Steps cut out of a surface
+	// ---------------------------------------------------------------------------------------------
+
+	/** Lowest height, height of a step, number of steps. */
+	struct FLevels
+	{
+		double Base = 0.0;
+		double Step = StepHeight;
+		int32 Count = 0;
+		double Riser(int32 K) const { return Base + (K - 0.5) * Step; } // where the riser up to level K stands
+		double Tread(int32 K) const { return Base + K * Step; }
+		int32 LevelOf(double Z) const { return FMath::Clamp(int32((Z - Base) / Step + 0.5), 0, Count); }
+	};
+
+	static FLevels LevelsOf(const TArray<FVector>& Points)
+	{
+		FLevels L;
+		if (Points.Num() == 0)
+		{
+			return L;
+		}
+		double Low = Points[0].Z, High = Points[0].Z;
+		for (const FVector& P : Points)
+		{
+			Low = FMath::Min(Low, double(P.Z));
+			High = FMath::Max(High, double(P.Z));
+		}
+		L.Base = Low;
+		L.Count = int32((High - Low) / StepHeight + 0.5);
+		if (L.Count > 0)
+		{
+			L.Step = (High - Low) / L.Count;
+		}
+		return L;
+	}
+
+	int32 CountSurfaceSteps(const TArray<FVector>& Points)
+	{
+		return LevelsOf(Points).Count;
+	}
+
+	bool LoftSurface(const TArray<FVector>& Ring, int32 Split, TArray<FVector>& OutPoints, TArray<int32>& OutTris)
+	{
+		OutPoints.Reset();
+		OutTris.Reset();
+		const int32 N = Ring.Num();
+		if (Split < 2 || N != Split * 2)
+		{
+			return false;
+		}
+		double Across = 0.0;
+		for (int32 I = 0; I < Split; ++I)
+		{
+			Across += (Ring[N - 1 - I] - Ring[I]).Size() / Split;
+		}
+		const int32 Rows = FMath::Clamp(int32(Across / 250.0 + 0.5), 1, 40);
+		for (int32 R = 0; R <= Rows; ++R)
+		{
+			const double T = double(R) / Rows;
+			for (int32 I = 0; I < Split; ++I)
+			{
+				OutPoints.Add(Ring[I] + (Ring[N - 1 - I] - Ring[I]) * T);
+			}
+		}
+		for (int32 R = 0; R < Rows; ++R)
+		{
+			for (int32 I = 0; I + 1 < Split; ++I)
+			{
+				const int32 A = R * Split + I;
+				for (const int32 V : { A, A + 1, A + Split + 1, A, A + Split + 1, A + Split })
+				{
+					OutTris.Add(V);
+				}
+			}
+		}
+		return true;
+	}
+
+	/** A corner of a cut-out piece: its place on the surface and the way down there (level, smoothed over the surface). */
+	struct FCorner
+	{
+		FVector P;
+		FVector Down;
+	};
+
+	static FCorner Mix(const FCorner& A, const FCorner& B, double T)
+	{
+		return { A.P + (B.P - A.P) * T, A.Down + (B.Down - A.Down) * T };
+	}
+
+	/** The part of a convex piece above (or below) a height. */
+	static TArray<FCorner> Cut(const TArray<FCorner>& In, double Z, bool bAbove)
+	{
+		TArray<FCorner> Out;
+		for (int32 I = 0; I < In.Num(); ++I)
+		{
+			const FCorner& A = In[I];
+			const FCorner& B = In[(I + 1) % In.Num()];
+			const double DA = bAbove ? A.P.Z - Z : Z - A.P.Z, DB = bAbove ? B.P.Z - Z : Z - B.P.Z;
+			if (DA >= 0.0)
+			{
+				Out.Add(A);
+			}
+			if ((DA > 0.0 && DB < 0.0) || (DA < 0.0 && DB > 0.0))
+			{
+				Out.Add(Mix(A, B, DA / (DA - DB)));
+			}
+		}
+		return Out;
+	}
+
+	/** Which way is down at every point: the surrounding triangles' slopes, averaged. */
+	static void WaysDown(const TArray<FVector>& Points, const TArray<int32>& Tris, TArray<FVector>& Out)
+	{
+		Out.Reset();
+		for (int32 I = 0; I < Points.Num(); ++I)
+		{
+			Out.Add(FVector(0.0, 0.0, 0.0));
+		}
+		for (int32 T = 0; T + 2 < Tris.Num(); T += 3)
+		{
+			FVector N = FVector::CrossProduct(Points[Tris[T + 1]] - Points[Tris[T]], Points[Tris[T + 2]] - Points[Tris[T]]);
+			if (N.Z < 0.0)
+			{
+				N = -N;
+			}
+			for (int32 E = 0; E < 3; ++E)
+			{
+				FVector& D = Out[Tris[T + E]];
+				D = D + FVector(N.X, N.Y, 0.0); // an upward normal leans downhill
+			}
+		}
+		for (FVector& D : Out)
+		{
+			D = D.GetSafeNormal();
+		}
+	}
+
+	/** The two places where a triangle's edges cross a height (a corner exactly on it counts as above); false if none. */
+	static bool CrossLine(const FCorner C[3], double Z, FCorner& OutA, FCorner& OutB)
+	{
+		int32 Found = 0;
+		for (int32 E = 0; E < 3; ++E)
+		{
+			// Always from the same corner, so both triangles at an edge find the same place.
+			const FCorner& A = C[E];
+			const FCorner& B = C[(E + 1) % 3];
+			if ((A.P.Z >= Z) == (B.P.Z >= Z))
+			{
+				continue;
+			}
+			const bool bUp = A.P.Z < Z;
+			const FCorner& L = bUp ? A : B;
+			const FCorner& H = bUp ? B : A;
+			const FCorner X = Mix(L, H, (Z - L.P.Z) / (H.P.Z - L.P.Z));
+			(Found == 0 ? OutA : OutB) = X;
+			++Found;
+		}
+		return Found == 2;
+	}
+
+	void SurfaceStepEdges(const TArray<FVector>& Points, const TArray<int32>& Tris, TArray<FVector>& OutPairs)
+	{
+		OutPairs.Reset();
+		const FLevels L = LevelsOf(Points);
+		const FVector None(0.0, 0.0, 0.0);
+		for (int32 T = 0; T + 2 < Tris.Num(); T += 3)
+		{
+			const FCorner C[3] = { { Points[Tris[T]], None }, { Points[Tris[T + 1]], None }, { Points[Tris[T + 2]], None } };
+			const double Low = FMath::Min(C[0].P.Z, FMath::Min(C[1].P.Z, C[2].P.Z)), High = FMath::Max(C[0].P.Z, FMath::Max(C[1].P.Z, C[2].P.Z));
+			for (int32 K = L.LevelOf(Low); K <= L.LevelOf(High); ++K)
+			{
+				FCorner A, B;
+				if (K > 0 && CrossLine(C, L.Riser(K), A, B) && (A.P - B.P).SizeSquared() > 1.0)
+				{
+					OutPairs.Add(FVector(A.P.X, A.P.Y, L.Tread(K)));
+					OutPairs.Add(FVector(B.P.X, B.P.Y, L.Tread(K)));
+				}
+			}
+		}
+	}
+
+	void BuildOnSurface(const TArray<FVector>& Points, const TArray<int32>& Tris, const TArray<FVector>& Ring, float Height, bool bBevel,
+		FRMMesh& Steps, FRMMesh& Body)
+	{
+		if (Points.Num() < 3 || Ring.Num() < 3)
+		{
+			return;
+		}
+		const FLevels L = LevelsOf(Points);
+		const FVector Up(0.0, 0.0, 1.0), None(0.0, 0.0, 0.0), Along(1.0, 0.0, 0.0);
+		double Perimeter = 0.0, Area = 0.0;
+		for (int32 I = 0; I < Ring.Num(); ++I)
+		{
+			const FVector& A = Ring[I];
+			const FVector& B = Ring[(I + 1) % Ring.Num()];
+			Perimeter += (B - A).Size();
+			Area += A.X * B.Y - B.X * A.Y;
+		}
+		const RMGeometry::FRMSideUV Layout = RMGeometry::MakeSideUV(false, float(Perimeter));
+		RMGeometry::PadSideUV(Steps);
+		RMGeometry::PadSideUV(Body);
+		const int32 BodyFirst = Body.Vertices.Num(), BodyTri = Body.Triangles.Num();
+		auto AddVertex = [&Layout, &Along](FRMMesh& M, const FVector& P, const FVector& N)
+		{
+			RMGeometry::AddSideUV(M, Layout, 0.f, 0.f, true); // plain concrete, laid out by the material in the world
+			return M.AddVertex(P, N.GetSafeNormal(), FVector2D(P.X / 400.0, P.Y / 400.0), Along);
+		};
+		TArray<FVector> Down;
+		WaysDown(Points, Tris, Down);
+
+		for (int32 T = 0; T + 2 < Tris.Num(); T += 3)
+		{
+			const FCorner C[3] = { { Points[Tris[T]], Down[Tris[T]] }, { Points[Tris[T + 1]], Down[Tris[T + 1]] }, { Points[Tris[T + 2]], Down[Tris[T + 2]] } };
+			FVector N = FVector::CrossProduct(C[1].P - C[0].P, C[2].P - C[0].P);
+			if (N.Z < 0.0)
+			{
+				N = -N;
+			}
+			if (N.Z < 1.0)
+			{
+				continue; // no area seen from above
+			}
+			const FVector Fall = FVector(N.X, N.Y, 0.0).GetSafeNormal();
+			const double Slope = FVector(N.X, N.Y, 0.0).Size() / N.Z;
+			const double Low = FMath::Min(C[0].P.Z, FMath::Min(C[1].P.Z, C[2].P.Z)), High = FMath::Max(C[0].P.Z, FMath::Max(C[1].P.Z, C[2].P.Z));
+			// The underside: the surface itself, moved down.
+			{
+				int32 V[3];
+				for (int32 E = 0; E < 3; ++E)
+				{
+					V[E] = AddVertex(Body, C[E].P - Up * Height, Up * -1.0);
+				}
+				Body.AddTriangle(V[0], V[1], V[2], Up * -1.0);
+			}
+			const TArray<FCorner> Whole = { C[0], C[1], C[2] };
+			for (int32 K = L.LevelOf(Low); K <= L.LevelOf(High); ++K)
+			{
+				TArray<FCorner> Band = Whole;
+				if (K > 0)
+				{
+					Band = Cut(Band, L.Riser(K), true);
+				}
+				if (K < L.Count)
+				{
+					Band = Cut(Band, L.Riser(K + 1), false);
+				}
+				// The tread, level; its front strip is lit as rounded.
+				const double Strip = bBevel && K > 0 ? FMath::Min(BevelWidth * Slope, L.Step * 0.4) : 0.0;
+				auto Tread = [&](const TArray<FCorner>& Piece)
+				{
+					if (Piece.Num() < 3)
+					{
+						return;
+					}
+					const int32 First = Steps.Vertices.Num();
+					for (const FCorner& Q : Piece)
+					{
+						const double Round = Strip > 1e-3 ? FMath::Clamp(1.0 - (Q.P.Z - L.Riser(K)) / Strip, 0.0, 1.0) : 0.0;
+						AddVertex(Steps, FVector(Q.P.X, Q.P.Y, L.Tread(K)), Up + Q.Down * Round);
+					}
+					for (int32 I = 1; I + 1 < Piece.Num(); ++I)
+					{
+						const FVector A = Steps.Vertices[First + I] - Steps.Vertices[First], B = Steps.Vertices[First + I + 1] - Steps.Vertices[First];
+						if (FVector::CrossProduct(A, B).SizeSquared() > 0.01)
+						{
+							Steps.AddTriangle(First, First + I, First + I + 1, Up);
+						}
+					}
+				};
+				if (Strip > 1e-3)
+				{
+					Tread(Cut(Band, L.Riser(K) + Strip, false));
+					Tread(Cut(Band, L.Riser(K) + Strip, true));
+				}
+				else
+				{
+					Tread(Band);
+				}
+				// The riser in front of it.
+				FCorner A, B;
+				if (K == 0 || !CrossLine(C, L.Riser(K), A, B) || (A.P - B.P).SizeSquared() < 0.01)
+				{
+					continue;
+				}
+				const FVector NA = A.Down.SizeSquared() > 0.01 ? A.Down.GetSafeNormal() : Fall, NB = B.Down.SizeSquared() > 0.01 ? B.Down.GetSafeNormal() : Fall;
+				const double Heights[3] = { L.Tread(K), L.Tread(K) - (bBevel ? double(BevelWidth) : L.Step * 0.5), L.Tread(K - 1) };
+				int32 V[6];
+				for (int32 R = 0; R < 3; ++R)
+				{
+					const FVector Round = R == 0 && bBevel ? Up : None;
+					V[R * 2] = AddVertex(Steps, FVector(A.P.X, A.P.Y, Heights[R]), NA + Round);
+					V[R * 2 + 1] = AddVertex(Steps, FVector(B.P.X, B.P.Y, Heights[R]), NB + Round);
+				}
+				for (int32 R = 0; R < 2; ++R)
+				{
+					Steps.AddTriangle(V[R * 2], V[R * 2 + 1], V[R * 2 + 3], Fall);
+					Steps.AddTriangle(V[R * 2], V[R * 2 + 3], V[R * 2 + 2], Fall);
+				}
+			}
+		}
+
+		// Sides round the outline: from each step down to the underside.
+		double Around = 0.0;
+		for (int32 I = 0; I < Ring.Num(); ++I)
+		{
+			const FVector& A = Ring[I];
+			const FVector& B = Ring[(I + 1) % Ring.Num()];
+			const double Length = (B - A).Size();
+			const FVector Out = (FVector(B.Y - A.Y, A.X - B.X, 0.0) * (Area >= 0.0 ? 1.0 : -1.0)).GetSafeNormal();
+			if (Length < 0.5 || Out.SizeSquared() < 0.5)
+			{
+				Around += Length;
+				continue;
+			}
+			const FVector Way = (B - A) * (1.0 / Length);
+			const int32 First = L.LevelOf(A.Z), Last = L.LevelOf(B.Z);
+			const int32 Dir = Last >= First ? 1 : -1;
+			double From = 0.0;
+			for (int32 K = First; ; K += Dir)
+			{
+				const double To = K == Last ? 1.0 : FMath::Clamp((L.Riser(Dir > 0 ? K + 1 : K) - A.Z) / (B.Z - A.Z), From, 1.0);
+				if ((To - From) * Length > 0.05)
+				{
+					const FVector P = A + (B - A) * From, Q = A + (B - A) * To;
+					const float UP = float(Around + From * Length), UQ = float(Around + To * Length);
+					TArray<FPoint> Wall;
+					for (int32 R = 0; R < 3; ++R)
+					{
+						if (R == 1 && !bBevel)
+						{
+							continue;
+						}
+						for (int32 E = 0; E < 2; ++E)
+						{
+							const FVector& X = E == 0 ? P : Q;
+							const double Bottom = X.Z - Height;
+							const double Z = R == 2 ? Bottom : FMath::Max(L.Tread(K) - (R == 1 ? double(BevelWidth) : 0.0), Bottom);
+							Wall.Add({ FVector(X.X, X.Y, Z), Out + (R == 0 && bBevel ? Up : None), E == 0 ? UP : UQ, float(L.Tread(K) - Z) });
+						}
+					}
+					Patch(Body, Layout, Wall, 2, Out, Way, false);
+				}
+				From = FMath::Max(From, To);
+				if (K == Last)
+				{
+					break;
+				}
+			}
+			Around += Length;
+		}
+		RMGeometry::WrapSideUV(Body, Layout, BodyFirst, BodyTri);
+	}
 }
