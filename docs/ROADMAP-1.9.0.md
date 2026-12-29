@@ -37,7 +37,7 @@ is turned about the aimed point to the surface, heading kept; not when placed on
 - To test: every vehicle on a steep road uphill, downhill and sideways; the wheel still turns it; on a level road, a
   vehicle path and vanilla ramps as before; then on a server.
 
-## Stairs (asked 2026-12-24 as "stair path", decided and written 2026-12-29, to build and test)
+## Stairs (asked 2026-12-24 as "stair path", **done**, confirmed in the game 2026-12-29)
 Decided by the user: one tool, material concrete (two modes, a third asked after the test). **Stairs** (`RoadStairs`, Road Maker > Edit road, free):
 - **Connect two ends** (default): click a free road end (outlined in orange; the picked one in white with an arrow), then the end of another road
   as wide as the first and of the same kind (road / walking path); only ends that fit are shown. The road tool's curve,
@@ -63,7 +63,7 @@ Decided by the user: one tool, material concrete (two modes, a third asked after
     key held: only the part of the longer one opposite the shorter one. Up to 45 degrees, at least 25 cm high. It is a gap
     fill with steps (`ARMBuildableFill::mStairs`, `mLoft`), with the paint of the first curve's piece.
   - Code: `RMStairs::BuildOnSurface` (any surface into steps), `LoftSurface`; walked on the even surface, as on roads.
-- **Steps run on round the corner** (asked 2026-12-29, to build and test): stairs between two curves (or a gap fill) beside a road
+- **Steps run on round the corner** (asked 2026-12-29, **confirmed in the game**, also on the road below): stairs between two curves (or a gap fill) beside a road
   that is stairs too had their own step heights, so the risers did not meet at the shared edge. They now take over the
   road's step heights (`MatchSteps`, `mTreads`), with whole steps added above and below; updated when the road is converted
   or turned back. Between two stairs roads at overlapping heights only the one with more steps along the edge can match. Existing
